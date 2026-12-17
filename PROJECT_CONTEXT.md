@@ -44,7 +44,7 @@ The dashboard sign-up form requires first name, last name, email, password, and 
 
 Cognito stores names, phone number, picture URL, and time zone as standard attributes and stores city and country as `custom:city` and `custom:country`. Password confirmation stays in the form. A pre-sign-up Lambda enforces nonblank names and validates the picture URL for new self-service registrations. This keeps the existing user pool schema requirements in place so earlier accounts can continue to sign in without adding names. Email verification remains the confirmation step.
 
-Local verification covered the pre-sign-up Lambda and a browser test with mocked Cognito responses. The browser test checked registration with and without optional profile fields, time zone selection, password matching, and the email confirmation screen.
+The frontend production build and the backend and Amplify TypeScript checks passed locally. Local verification also covered the pre-sign-up Lambda and a browser test with mocked Cognito responses. The browser test checked registration with and without optional profile fields, time zone selection, password matching, and the email confirmation screen.
 
 ### DynamoDB table and fields
 
