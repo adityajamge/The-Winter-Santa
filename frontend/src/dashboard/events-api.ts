@@ -1,25 +1,35 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, type CreateExchangeRequest, type SavedExchange } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type SavedExchange } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 
-async function requestEvents<T>(options: RequestInit): Promise<T> {
+export class EventsApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function requestEvents<T>(path: string, options: RequestInit, requiresAuth = true): Promise<T> {
   const endpoint = Amplify.getConfig().API?.REST?.[eventsApiName]?.endpoint;
   if (!endpoint) throw new Error('The events API is unavailable.');
 
-  const token = (await fetchAuthSession()).tokens?.accessToken;
-  if (!token) throw new Error('Your session has expired. Sign in again.');
-
-  const headers = new Headers({ Authorization: `Bearer ${token}` });
-  if (options.body) headers.set('content-type', 'application/json');
-  const response = await fetch(new URL(eventsPath, endpoint), { ...options, headers });
-
-  if (response.status === 401 || response.status === 403) throw new Error('Sign in again to access your events.');
-  if (response.status === 400 || response.status === 409) {
-    const result: { message?: string } = await response.json();
-    throw new Error(result.message || 'Check your event details and try again.');
+  const headers = new Headers();
+  if (requiresAuth) {
+    const session = await fetchAuthSession().catch(() => undefined);
+    const token = session?.tokens?.accessToken;
+    if (!token) throw new EventsApiError(401, 'Your session has expired. Sign in again.');
+    headers.set('authorization', `Bearer ${token}`);
   }
-  if (!response.ok) throw new Error('Your events are temporarily unavailable. Try again shortly.');
+  if (options.body) headers.set('content-type', 'application/json');
+  const response = await fetch(new URL(path, endpoint), { ...options, headers });
+
+  if (response.status === 401 || response.status === 403) {
+    throw new EventsApiError(response.status, 'Sign in again to access your events.');
+  }
+  if (!response.ok) {
+    const result: { message?: string } | null = await response.json().catch(() => null);
+    throw new EventsApiError(response.status, result?.message || 'Your events are temporarily unavailable. Try again shortly.');
+  }
 
   return response.json() as Promise<T>;
 }
@@ -30,11 +40,39 @@ function withArtwork(event: SavedExchange): Exchange {
 }
 
 export async function loadEvents(signal: AbortSignal): Promise<Exchange[]> {
-  const { events } = await requestEvents<{ events: SavedExchange[] }>({ signal });
+  const { events } = await requestEvents<{ events: SavedExchange[] }>(eventsPath, { signal });
   return events.map(withArtwork);
 }
 
 export async function saveEvent(input: CreateExchangeRequest): Promise<Exchange> {
-  const { event } = await requestEvents<{ event: SavedExchange }>({ method: 'POST', body: JSON.stringify(input) });
+  const { event } = await requestEvents<{ event: SavedExchange }>(eventsPath, { method: 'POST', body: JSON.stringify(input) });
   return withArtwork(event);
+}
+
+export async function loadEvent(id: string, signal: AbortSignal): Promise<Exchange> {
+  const { event } = await requestEvents<{ event: SavedExchange }>(`${eventsPath}/${encodeURIComponent(id)}`, { signal });
+  return withArtwork(event);
+}
+
+export async function issueInvitation(id: string, regenerate: boolean, signal?: AbortSignal): Promise<Invitation> {
+  const { invitation } = await requestEvents<{ invitation: Invitation }>(`${eventsPath}/${encodeURIComponent(id)}/invitation`, {
+    method: regenerate ? 'PUT' : 'POST', signal,
+  });
+  return invitation;
+}
+
+export async function revokeInvitation(id: string): Promise<void> {
+  await requestEvents(`${eventsPath}/${encodeURIComponent(id)}/invitation`, { method: 'DELETE' });
+}
+
+export async function loadInvitation(token: string, signal: AbortSignal): Promise<InvitationPreview> {
+  const { invitation } = await requestEvents<{ invitation: InvitationPreview }>(invitationPreviewPath, {
+    method: 'POST', body: JSON.stringify({ token }), signal,
+  }, false);
+  return invitation;
+}
+
+export async function joinInvitation(token: string): Promise<string> {
+  const { eventId } = await requestEvents<{ eventId: string }>(invitationJoinPath, { method: 'POST', body: JSON.stringify({ token }) });
+  return eventId;
 }

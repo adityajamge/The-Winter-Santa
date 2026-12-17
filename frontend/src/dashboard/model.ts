@@ -11,15 +11,10 @@ export type Exchange = SavedExchange & {
 };
 
 export const initialEvents: Exchange[] = [
-  { id: 'office', name: 'Office Secret Santa', participants: 12, budget: 500, drawDate: '2026-12-15', status: 'active', image: gifts, code: 'OFFICE', exclusions: 3, recipient: 'Rahul M.' },
-  { id: 'family', name: 'Family Gift Exchange', participants: 8, budget: 1000, drawDate: '2026-12-20', status: 'scheduled', image: cabin, code: 'FAMILY', exclusions: 2 },
-  { id: 'college', name: 'College Crew Santa', participants: 8, budget: 750, drawDate: '2026-12-12', status: 'completed', image: snowman, code: 'CREW26', exclusions: 1, recipient: 'Meera S.' },
+  { id: 'office', name: 'Office Secret Santa', participants: 12, budget: 500, drawDate: '2026-12-15', status: 'active', image: gifts, isOrganizer: false, exclusions: 3, recipient: 'Rahul M.' },
+  { id: 'family', name: 'Family Gift Exchange', participants: 8, budget: 1000, drawDate: '2026-12-20', status: 'scheduled', image: cabin, isOrganizer: false, exclusions: 2 },
+  { id: 'college', name: 'College Crew Santa', participants: 8, budget: 750, drawDate: '2026-12-12', status: 'completed', image: snowman, isOrganizer: false, exclusions: 1, recipient: 'Meera S.' },
 ];
-
-export const demoInvite: Exchange = {
-  id: 'winter-friends', name: 'Winter Friends Exchange', participants: 4, budget: 600,
-  drawDate: '2026-12-22', status: 'scheduled', image: gifts, code: 'FROSTY', exclusions: 1,
-};
 
 export const wishlistKinds = ['Wish', 'Already own', 'Avoid'] as const;
 export type WishlistItem = { id: string; name: string; kind: typeof wishlistKinds[number] };

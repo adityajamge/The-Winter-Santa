@@ -22,9 +22,10 @@ Run `npm run build` to check TypeScript and build both apps. After building, `np
 
 - Amplify Hosting runs the root `amplify.yml` build specification and publishes `frontend/dist`.
 - Cognito uses email sign-in with guest identities disabled. The hosted `/dashboard` requires sign-in and loads its configuration from the generated root `amplify_outputs.json`. From the dashboard’s profile panel, choose **Sign out** to return to the sign-in form.
-- API Gateway routes the public `GET /api/health` check and signed-in `GET` and `POST /api/events` requests to the Node.js 22 Lambda. Event routes require a Cognito access token. The Lambda takes the owner ID from the verified token and has only the DynamoDB read, write, and query permissions it needs.
-- DynamoDB stores events in an on-demand table with an `EventsByOwner` index so each signed-in user only lists their own events. Hosted branch stacks retain the table on deletion. The health endpoint does not access the table.
-- Event creation and listing are connected. Joining with a code, wishlists, drawing assignments, messages, and gift tracking are not yet saved to AWS.
+- The existing HTTP API routes the health check, invitation preview, and authenticated event and invitation operations to the Node.js 22 Lambda. The Lambda takes the user's identity from the verified Cognito access token.
+- One on-demand DynamoDB table stores events, their active invitations, and participant memberships. The `EventsByOwner` index lists events a user organized or joined. Hosted branch stacks retain the table on deletion.
+- Organizers share a reusable invitation link from **Invite Friends**. Guests open `/invite`, sign in or register if needed, and choose **Join Event** to add the event to **My Events**. Each link expires after seven days and the organizer can revoke or replace it.
+- Wishlists, draw assignments, messages, and gift tracking are still previews.
 
 Use `npm run check:aws` to type-check the infrastructure without AWS credentials. `npm run dev` runs the local Express health endpoint and Vite frontend. Signed-in event requests go from the frontend to the API endpoint in `amplify_outputs.json`; they do not use a local DynamoDB database.
 

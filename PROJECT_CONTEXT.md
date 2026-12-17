@@ -18,14 +18,16 @@ Add each new AWS service to the list below as part of the change that introduces
 ## AWS services we are using
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
-2. **Amazon Cognito** provides the user pool and app client configured for email sign-in. Guest access through the identity pool is disabled.
-3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. `GET /api/health` is public. `GET /api/events` and `POST /api/events` require a signed-in Cognito access token.
-4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for the health check and event API. The API uses the Cognito token's verified subject as the event owner. The `winter-santa-validate-registration` function runs before Cognito sign-up to validate names and profile picture URLs. The registration function is implemented on `piyush-patil` and awaits live deployment verification.
-5. **Amazon DynamoDB** stores events in an on-demand table with a string `id` partition key and an `EventsByOwner` global secondary index. The Lambda role can get, put, and query items in this table. Hosted branch stacks retain the table on deletion.
+2. **Amazon Cognito** provides email sign-up, verification, and sign-in. Invitees use the same account flow and return to their invitation after authentication. Guest access through the identity pool is disabled.
+3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. The health check and token-based invitation preview are public. Event reads and writes, invitation management, and joining require a Cognito access token.
+4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for health, events, and invitations. It derives the organizer or participant identity from Cognito. The existing `winter-santa-validate-registration` function verifies names and picture URLs before sign-up. The registration and invitation changes await live verification on `piyush-patil`.
+5. **Amazon DynamoDB** stores events, invitation lookups, and memberships in the existing on-demand table. `EventsByOwner` still indexes the original events and now also indexes each member's joined events. The API Lambda uses scoped item reads, writes, updates, deletes, and queries on this table. Hosted branch stacks retain the table on deletion.
 
 ### Deployment setup
 
 Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` from branch `main` and runs the build from the repository root. The build uses an Amplify IAM service role to deploy the backend. The root [`amplify.yml`](amplify.yml) runs `npx ampx pipeline-deploy` first. That step generates `amplify_outputs.json` with the Cognito settings and API Gateway URL. Amplify then builds React and publishes `frontend/dist`.
+
+The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyush's approval before creating, modifying, or deploying cloud resources. At invitation verification, Amplify had only `main` connected, with auto-build enabled and branch auto-creation disabled.
 
 ### Current project progress
 
@@ -36,6 +38,7 @@ Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` fro
 | Registration profile details | Implemented on `piyush-patil`. Live Cognito verification is pending deployment. |
 | API Gateway health route | Implemented; public `GET /api/health` |
 | Create Event and My Events API | Implemented and verified locally with DynamoDB Local. Live AWS verification is pending. |
+| Event invitation links and membership | Implemented on `piyush-patil` and verified locally. The deployment uses the existing AWS resources and requires approval. |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
 | GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
@@ -52,9 +55,9 @@ The frontend production build and the backend and Amplify TypeScript checks pass
 
 The backend defines one application table, with the logical CDK resource name `ApplicationTable`. AWS generates its deployed physical table name. It uses on-demand billing and a string `id` partition key.
 
-The `EventsByOwner` global secondary index has `eventOwnerId` (string) as its partition key and `createdAt` (string, ISO timestamp) as its sort key. The app uses this index to list a signed-in user's events by creation time.
+The `EventsByOwner` global secondary index has `eventOwnerId` (string) as its partition key and `createdAt` (string, ISO timestamp) as its sort key. It lists a user's organized events by creation time and joined events by membership time.
 
-Each item has these top-level attributes:
+Organizer event items have these top-level attributes:
 
 | Attribute | Type | Purpose |
 | --- | --- | --- |
@@ -62,8 +65,11 @@ Each item has these top-level attributes:
 | `eventOwnerId` | String | Event owner's Cognito `sub` value; also the index partition key |
 | `createdAt` | String | ISO timestamp; also the index sort key |
 | `exchange` | Map | The event details shown by the dashboard |
+| `invitation` | Map | The current organizer-only link token and its expiration time in milliseconds |
 
-The `exchange` map contains `id` (string), `name` (string), `budget` (number), `drawDate` (string in `YYYY-MM-DD` format), `participants` (number), `status` (`scheduled`, `active`, or `completed`), `exclusions` (number), and `code` (string invite code). Newly created events start with one participant and `scheduled` status.
+The `exchange` map contains `id` (string), `name` (string), `budget` (number), `drawDate` (string in `YYYY-MM-DD` format), `participants` (number), `status` (`scheduled`, `active`, or `completed`), and `exclusions` (number). Newly created events start with one participant and `scheduled` status. Legacy records with a `code` field remain readable and the API omits that obsolete field.
+
+An `INVITE#<token SHA-256>` item points to its event's table key. A `MEMBER#<Cognito sub>#<event key hash>` item points to the joined event and uses the member's Cognito subject as `eventOwnerId` for the existing index. Membership and the participant count are updated in the same DynamoDB transaction.
 
 ### How event data is saved
 
@@ -73,7 +79,17 @@ For regular local development, a frontend with the ignored `amplify_outputs.json
 
 Local verification used the dashboard and application Lambda handler with DynamoDB Local and simulated Cognito and API Gateway responses. A new event was visible in My Events after reloading the page. Retrying after a simulated lost save response reused the request ID and produced one event. API checks also covered invalid input, unauthenticated requests, per-user listing, conflicting retries, and newest-first ordering. Live Cognito, API Gateway, and the deployed DynamoDB table remain to be verified in an AWS test environment.
 
-Wishlists, joining events, participant membership, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are not yet persisted. The earlier Amplify Gen 3 frontend preview is not part of the current setup.
+### Invitation links and joining
+
+An organizer opens **Invite Friends** to generate or retrieve the active 256-bit invitation link. Links are reusable for seven days while the event remains scheduled. Copy Link copies the public `/invite` URL. Share via WhatsApp opens a prefilled message with the event name, gift budget, draw date, expiration, and link. Regenerating rotates the token. Revoking or rotating removes the previous token lookup, and previously accepted memberships remain in My Events.
+
+`POST /api/invitations/preview` receives a token in its request body and returns only the event name, budget, draw date, and invitation expiration. The public URL keeps the token in its fragment. A guest can sign in or register and verify their email using the existing Cognito flow. The browser returns to the same invitation, where **Join Event** or **Decline** is an explicit choice. `POST /api/invitations/join` checks the token, expiration, and event status and joins the authenticated user exactly once. After joining, `GET /api/events/{eventId}` loads the authorized event directly so the detail view can open before the index catches up.
+
+Organizer link operations use `POST`, `PUT`, and `DELETE /api/events/{eventId}/invitation`. The Lambda verifies the event belongs to the caller. The join transaction requires a scheduled event and the current unexpired token. Future draw functionality must transition the event out of `scheduled` when the draw completes.
+
+Local verification passed the production build, DynamoDB Local API tests, and browser tests with simulated Cognito and API Gateway. The checks covered copy and WhatsApp message formatting, registered users with and without a session, unregistered users through email confirmation, explicit join and decline, My Events after a reload, mobile layout, expired and invalid links, rotation and revocation, owner-only management, privacy, duplicate joins, and the draw lock. AWS deployment and live end-to-end verification are pending approval.
+
+Wishlists, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are still previews.
 
 ## Our problem statement
 

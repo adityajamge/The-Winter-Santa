@@ -4,7 +4,7 @@ import { CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
-import { eventsApiName, eventsOwnerIndex, eventsPath } from '../backend/src/exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventsApiName, eventsOwnerIndex, eventsPath, invitationJoinPath, invitationPreviewPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
@@ -21,7 +21,7 @@ const httpApi = new HttpApi(apiStack, 'HttpApi', {
   }),
   corsPreflight: {
     allowOrigins: ['*'],
-    allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST],
+    allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.DELETE],
     allowHeaders: ['authorization', 'content-type'],
   },
 });
@@ -38,6 +38,12 @@ httpApi.addRoutes({
   methods: [HttpMethod.GET, HttpMethod.POST],
   integration,
 });
+httpApi.addRoutes({ path: eventDetailsPath, methods: [HttpMethod.GET], integration });
+httpApi.addRoutes({ path: eventInvitationPath, methods: [HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE], integration });
+httpApi.addRoutes({ path: invitationJoinPath, methods: [HttpMethod.POST], integration });
+httpApi.addRoutes({
+  path: invitationPreviewPath, methods: [HttpMethod.POST], authorizer: new HttpNoneAuthorizer(), integration,
+});
 
 const storageStack = backend.createStack('Storage');
 const table = new Table(storageStack, 'ApplicationTable', {
@@ -50,7 +56,8 @@ table.addGlobalSecondaryIndex({
   partitionKey: { name: 'eventOwnerId', type: AttributeType.STRING },
   sortKey: { name: 'createdAt', type: AttributeType.STRING },
 });
-table.grant(backend.apiFunction.resources.lambda, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query');
+table.grant(backend.apiFunction.resources.lambda,
+  'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
 backend.apiFunction.addEnvironment('EVENTS_TABLE_NAME', table.tableName);
 
 backend.addOutput({

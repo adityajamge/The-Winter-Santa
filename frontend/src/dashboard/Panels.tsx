@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Check, Copy, Gift, Heart, LockKeyhole, Mail, Plus, Send, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, Users, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, wishlistKinds, type ChatMessage, type DeliveryStage, type Exchange, type WishlistItem } from './model';
 
@@ -75,26 +75,7 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
   );
 }
 
-export function JoinEvent({ onJoin }: { onJoin: (code: string) => string | undefined }) {
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(onJoin(code.trim().toUpperCase()) ?? '');
-  }
-
-  return (
-    <form className="panel-form" onSubmit={submit}>
-      <label>Invite code<input value={code} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError(''); }} placeholder="Enter a code" maxLength={12} required /></label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="field-hint">Try the demo invite <button type="button" className="text-button" onClick={() => { setCode('FROSTY'); setError(''); }}>FROSTY</button>.</p>
-      <button className="button button-primary panel-submit" type="submit">Join Event <ArrowRight size={18} /></button>
-    </form>
-  );
-}
-
-export function EventDetails({ exchange, delivery, onDelivery, onInvite }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite: () => void }) {
+export function EventDetails({ exchange, delivery, onDelivery, onInvite }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void }) {
   const [revealed, setRevealed] = useState(false);
 
   return (
@@ -118,7 +99,7 @@ export function EventDetails({ exchange, delivery, onDelivery, onInvite }: { exc
       {exchange.status === 'active' && (
         <label className="panel-label">Gift delivery<select value={delivery} onChange={(event) => onDelivery(event.target.value as DeliveryStage)}>{deliveryStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
       )}
-      <button type="button" className="button button-secondary panel-submit" onClick={onInvite}><Mail size={18} /> Invite Friends</button>
+      {onInvite && <button type="button" className="button button-secondary panel-submit" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
     </div>
   );
 }
@@ -225,31 +206,6 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
         <input name="message" aria-label="Your message" placeholder="Write a reply…" maxLength={400} pattern=".*\S.*" required />
         <button type="submit" className="button button-primary" aria-label="Send preview message"><Send size={19} /></button>
       </form>
-    </div>
-  );
-}
-
-export function Invite({ exchanges, initialId, connected }: { exchanges: Exchange[]; initialId?: string; connected: boolean }) {
-  const [id, setId] = useState(initialId ?? exchanges[0]?.id ?? '');
-  const [feedback, setFeedback] = useState('');
-  const exchange = exchanges.find((item) => item.id === id) ?? exchanges[0];
-  if (!exchange) return <p className="field-hint">Create an event to get an invite code.</p>;
-  const { code } = exchange;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setFeedback('Invite code copied.');
-    } catch {
-      setFeedback('Select the invite code to copy it.');
-    }
-  }
-
-  return (
-    <div className="panel-stack">
-      <label className="panel-label">Event<select value={id} onChange={(event) => { setId(event.target.value); setFeedback(''); }}>{exchanges.map((exchange) => <option value={exchange.id} key={exchange.id}>{exchange.name}</option>)}</select></label>
-      <div className="invite-code"><strong>{code}</strong><button type="button" className="button button-secondary button-small" onClick={copy}><Copy size={16} /> Copy code</button></div>
-      <p className="field-hint" role="status">{feedback || (connected ? 'Joining saved events by invite code is coming later.' : 'This preview code identifies the event in your current session.')}</p>
     </div>
   );
 }

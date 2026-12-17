@@ -1,0 +1,28 @@
+.invite-page {
+  display: grid;
+  align-content: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: linear-gradient(180deg, #edf3fc85, #eef2fae8), url('../assets/landing-depth-mountains.jpg') center / cover;
+}
+
+.invite-page-card {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  width: min(100%, 510px);
+  margin-inline: auto;
+  padding: clamp(20px, 6vw, 40px);
+  border: 1px solid #e4eaf5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--card-shadow);
+}
+
+.invite-page-card h1 {
+  overflow-wrap: anywhere;
+  font: 700 clamp(26px, 6vw, 38px)/1.15 var(--serif);
+}
+
+.invite-page-label { display: flex; align-items: center; gap: 8px; color: var(--berry); font-weight: 700; }
+.invite-page-card .invite-page-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }

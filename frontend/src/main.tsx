@@ -1,14 +1,17 @@
 import { Authenticator } from '@aws-amplify/ui-react';
-import { lazy, StrictMode, Suspense } from 'react';
+import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@aws-amplify/ui-react/styles.css';
 import santaCap from './assets/santa-cap.png';
 import { hasCognitoConfiguration } from './configure-amplify';
+import { invitationPath, readInvitationToken } from './invitation-link';
 import { RegistrationFormFields, registrationFields, registrationServices } from './registration';
 import './dashboard/dashboard.css';
 
 const App = lazy(() => import('./App'));
 const dashboardLoading = <p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>;
+const invitationToken = readInvitationToken();
+const registering = new URLSearchParams(window.location.search).get('auth') === 'register';
 
 const authComponents = {
   SignUp: { FormFields: RegistrationFormFields },
@@ -19,6 +22,11 @@ const authComponents = {
     </a>
   ),
 };
+
+function ReturnToInvitation({ token }: { token: string }) {
+  useEffect(() => { window.location.replace(invitationPath(token)); }, [token]);
+  return <p className="dashboard-auth-unavailable" role="status">Returning to your invitation…</p>;
+}
 
 function DashboardEntry() {
   if (!hasCognitoConfiguration) {
@@ -38,18 +46,17 @@ function DashboardEntry() {
   return (
     <Authenticator
       loginMechanisms={['email']}
+      initialState={invitationToken && registering ? 'signUp' : 'signIn'}
       signUpAttributes={['given_name', 'family_name', 'phone_number']}
       components={authComponents}
       formFields={registrationFields}
       services={registrationServices}
     >
-      {({ signOut, user }) => (
-        <Suspense fallback={dashboardLoading}>
-          {user && signOut
-            ? <App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} />
-            : dashboardLoading}
-        </Suspense>
-      )}
+      {({ signOut, user }) => {
+        if (!user || !signOut) return dashboardLoading;
+        if (invitationToken) return <ReturnToInvitation token={invitationToken} />;
+        return <Suspense fallback={dashboardLoading}><App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} /></Suspense>;
+      }}
     </Authenticator>
   );
 }

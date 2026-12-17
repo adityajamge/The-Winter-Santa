@@ -1,62 +1,110 @@
+import { createHash } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand } from '@aws-sdk/lib-dynamodb';
-import { eventsOwnerIndex, type CreateExchangeRequest, type SavedExchange } from './exchanges-contract.ts';
+import { eventsOwnerIndex, type CreateExchangeRequest, type ExchangeDetails, type SavedExchange } from './exchanges-contract.ts';
 
-type ExchangeRecord = {
+export type ExchangeRecord = {
   id: string;
   eventOwnerId: string;
   createdAt: string;
-  exchange: SavedExchange;
+  exchange: ExchangeDetails;
+  invitation?: { token: string; expiresAt: number };
 };
 
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+export type MembershipRecord = {
+  id: string;
+  eventOwnerId: string;
+  createdAt: string;
+  eventKey: string;
+};
 
-function tableName(): string {
+export const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+
+export function tableName(): string {
   const name = process.env.EVENTS_TABLE_NAME;
   if (!name) throw new Error('EVENTS_TABLE_NAME is missing.');
   return name;
 }
 
-export async function listExchanges(ownerId: string): Promise<SavedExchange[]> {
+export function eventKey(ownerId: string, eventId: string): string {
+  return `EXCHANGE#${ownerId}#${eventId}`;
+}
+
+export function membershipKey(userId: string, membershipId: string): string {
+  return `MEMBER#${userId}#${membershipId}`;
+}
+
+export function memberEventId(record: ExchangeRecord): string {
+  return createHash('sha256').update(record.id).digest('base64url');
+}
+
+export async function getExchangeRecord(id: string): Promise<ExchangeRecord | undefined> {
+  const { Item } = await db.send(new GetCommand({ TableName: tableName(), Key: { id }, ConsistentRead: true }));
+  return Item as ExchangeRecord | undefined;
+}
+
+export async function getMembership(userId: string, membershipId: string): Promise<MembershipRecord | undefined> {
+  const { Item } = await db.send(new GetCommand({
+    TableName: tableName(), Key: { id: membershipKey(userId, membershipId) }, ConsistentRead: true,
+  }));
+  return Item as MembershipRecord | undefined;
+}
+
+export function exchangeForUser(record: ExchangeRecord, userId: string): SavedExchange {
+  const { id, name, budget, drawDate, participants, status, exclusions } = record.exchange;
+  const isOrganizer = record.eventOwnerId === userId;
+  return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, exclusions, isOrganizer };
+}
+
+export async function getExchange(userId: string, id: string): Promise<SavedExchange | undefined> {
+  const key = id.length === 43 ? (await getMembership(userId, id))?.eventKey : eventKey(userId, id);
+  if (!key) return;
+  const record = await getExchangeRecord(key);
+  return record && exchangeForUser(record, userId);
+}
+
+export async function listExchanges(userId: string): Promise<SavedExchange[]> {
   const exchanges: SavedExchange[] = [];
   const pages = paginateQuery({ client: db }, {
     TableName: tableName(),
     IndexName: eventsOwnerIndex,
     KeyConditionExpression: 'eventOwnerId = :owner',
-    ExpressionAttributeValues: { ':owner': ownerId },
+    ExpressionAttributeValues: { ':owner': userId },
     ScanIndexForward: false,
   });
 
   for await (const page of pages) {
-    for (const item of page.Items ?? []) {
-      exchanges.push((item as ExchangeRecord).exchange);
-    }
+    const records = (page.Items ?? []) as (ExchangeRecord | MembershipRecord)[];
+    const pageEvents = await Promise.all(records.map(async (record) => {
+      const event = 'eventKey' in record ? await getExchangeRecord(record.eventKey) : record;
+      return event && exchangeForUser(event, userId);
+    }));
+    exchanges.push(...pageEvents.filter((event) => event !== undefined));
   }
   return exchanges;
 }
 
 export async function createExchange(ownerId: string, { requestId, name, budget, drawDate }: CreateExchangeRequest): Promise<SavedExchange | null> {
-  const id = `EXCHANGE#${ownerId}#${requestId}`;
-  const exchange: SavedExchange = {
+  const id = eventKey(ownerId, requestId);
+  const exchange: ExchangeDetails = {
     id: requestId, name, budget, drawDate,
     participants: 1, status: 'scheduled', exclusions: 0,
-    code: requestId.slice(0, 8).toUpperCase(),
   };
-  const table = tableName();
+  const record: ExchangeRecord = { id, eventOwnerId: ownerId, createdAt: new Date().toISOString(), exchange };
 
   try {
     await db.send(new PutCommand({
-      TableName: table,
-      Item: { id, eventOwnerId: ownerId, createdAt: new Date().toISOString(), exchange } satisfies ExchangeRecord,
+      TableName: tableName(),
+      Item: record,
       ConditionExpression: 'attribute_not_exists(id)',
     }));
-    return exchange;
+    return exchangeForUser(record, ownerId);
   } catch (error) {
     if (!(error instanceof ConditionalCheckFailedException)) throw error;
   }
 
   // A response may be lost after DynamoDB saves the event. Reuse that event when the form retries.
-  const { Item } = await db.send(new GetCommand({ TableName: table, Key: { id }, ConsistentRead: true }));
-  const previous = (Item as ExchangeRecord | undefined)?.exchange;
-  return previous && previous.name === name && previous.budget === budget && previous.drawDate === drawDate ? previous : null;
+  const previous = await getExchangeRecord(id);
+  if (previous?.exchange.name !== name || previous.exchange.budget !== budget || previous.exchange.drawDate !== drawDate) return null;
+  return exchangeForUser(previous, ownerId);
 }
