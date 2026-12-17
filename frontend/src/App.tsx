@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, CircleCheck, Gift, Heart, House, Leaf, Menu, MessageSquare, Plus, QrCode, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import santaCap from './assets/santa-cap.png';
+import { Concierge, CreateEvent, EventDetails, EventList, Invite, JoinEvent, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
+import { demoInvite, eventArtwork, formatDrawDate, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
+import './dashboard/dashboard.css';
+
+const titles = {
+  create: 'Create Event', join: 'Join Event', events: 'My Events', wishlist: 'My Wishlist',
+  concierge: 'AI Gift Concierge', messages: 'Anonymous Santa Chat', profile: 'Profile',
+  notifications: 'Notifications', invite: 'Invite Friends',
+};
+
+type PanelView = keyof typeof titles | 'event';
+type PanelState = { view: PanelView; id?: string };
+
+const navigation = [
+  { view: 'events', label: 'My Events', icon: CalendarDays },
+  { view: 'wishlist', label: 'Wishlist', icon: Heart },
+  { view: 'concierge', label: 'AI Gift Concierge', icon: Sparkles },
+  { view: 'messages', label: 'Messages', icon: MessageSquare },
+  { view: 'profile', label: 'Profile', icon: UserRound },
+] satisfies { view: PanelView; label: string; icon: LucideIcon }[];
+
+const quickActions = [
+  { view: 'create', label: 'Create Event', icon: Gift },
+  { view: 'join', label: 'Join with Code', icon: UserRoundPlus },
+  { view: 'wishlist', label: 'Update Wishlist', icon: Heart },
+  { view: 'messages', label: 'Messages', icon: MessageSquare },
+  { view: 'invite', label: 'Invite Friends', icon: QrCode },
+] satisfies { view: PanelView; label: string; icon: LucideIcon }[];
+
+const statusIcons = { active: Leaf, scheduled: CalendarDays, completed: CircleCheck };
+
+function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
+  const StatusIcon = statusIcons[event.status];
+  const statusLabel = {
+    active: 'Active', scheduled: `Drawing on ${formatDrawDate(event.drawDate)}`, completed: 'Completed',
+  }[event.status];
+
+  return (
+    <article className="event-card">
+      <div className="event-art"><img src={event.image} alt="" width="450" height="450" /></div>
+      <div className="event-card-body">
+        <h3 title={event.name}>{event.name}</h3>
+        <p><Users size={17} /> {event.participants} {event.participants === 1 ? 'participant' : 'participants'}</p>
+        <div className="event-card-actions">
+          <span className={`event-status status-${event.status}`}><StatusIcon size={15} /> {statusLabel}</span>
+          <button type="button" className="event-view" aria-label={`View ${event.name}`} onClick={onView}>View <ArrowRight size={16} /></button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function App() {
+  const [events, setEvents] = useState(initialEvents);
+  const [wishlist, setWishlist] = useState(initialWishlist);
+  const [messages, setMessages] = useState(initialMessages);
+  const [unread, setUnread] = useState(initialMessages.length);
+  const [notificationUnread, setNotificationUnread] = useState(true);
+  const [panel, setPanel] = useState<PanelState>();
+  const [delivery, setDelivery] = useState<Record<string, DeliveryStage>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const dashboardLink = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (menuOpen) dashboardLink.current?.focus();
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function openPanel(view: PanelView, id?: string) {
+    setMenuOpen(false);
+    if (view === 'notifications') setNotificationUnread(false);
+    if (view === 'messages') setUnread(0);
+    setPanel({ view, id });
+  }
+
+  function closeMenu() {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }
+
+  function createEvent(fields: Pick<Exchange, 'name' | 'budget' | 'drawDate'>) {
+    const id = crypto.randomUUID();
+    setEvents((current) => [{
+      ...fields, id, participants: 1, status: 'scheduled', exclusions: 0,
+      image: eventArtwork[current.length % eventArtwork.length], code: id.slice(0, 6).toUpperCase(),
+    }, ...current]);
+    openPanel('event', id);
+    setNotice('Event created for this session.');
+  }
+
+  function joinEvent(code: string) {
+    if (events.some((exchange) => exchange.code === code)) return 'You’re already part of this exchange.';
+    if (code !== demoInvite.code) return 'This invite code is unavailable. Try the demo code below.';
+
+    setEvents((current) => [{ ...demoInvite, participants: demoInvite.participants + 1 }, ...current]);
+    openPanel('event', demoInvite.id);
+    setNotice('You joined the demo exchange.');
+  }
+
+  const selectedEvent = events.find((event) => event.id === panel?.id);
+  const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
+  const stats = [
+    { label: 'Total Events', icon: Gift, value: events.length },
+    { label: 'Friends Involved', icon: UserRoundPlus, value: events.reduce((count, event) => count + event.participants, 0) },
+    { label: 'Wishlist Items', icon: Heart, value: wishlist.length },
+    { label: 'AI Suggestions', icon: Sparkle, value: giftIdeas.length },
+  ];
+
+  return (
+    <div className="dashboard-layout" onKeyDown={(event) => { if (event.key === 'Escape' && menuOpen) closeMenu(); }}>
+      <a className="skip-link" href="#dashboard">Skip to dashboard</a>
+      {menuOpen && <button type="button" className="nav-backdrop" onClick={closeMenu} aria-label="Close navigation" />}
+      <aside className={`sidebar${menuOpen ? ' sidebar-open' : ''}`} id="dashboard-sidebar">
+        <a href="#dashboard" className="sidebar-brand" onClick={() => setMenuOpen(false)}>
+          <img src={santaCap} alt="" width="94" height="70" />
+          <span><small>The</small>Winter Santa</span>
+        </a>
+        <div className="brand-ornament" aria-hidden="true"><i /><Snowflake size={25} /><i /></div>
+        <nav className="sidebar-nav" aria-label="Dashboard navigation">
+          <a href="#dashboard" ref={dashboardLink} className="nav-link nav-active" aria-current="page" onClick={() => setMenuOpen(false)}><House /><span>Dashboard</span></a>
+          {navigation.map(({ view, label, icon: Icon }) => (
+            <button type="button" key={view} onClick={() => openPanel(view)} className={`nav-link nav-${view}`}>
+              <Icon /><span>{label}</span>{view === 'messages' && unread > 0 && <span className="nav-count" aria-label={`${unread} unread`}>{unread}</span>}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <main className="dashboard-main" id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
+        <section className="hero" aria-labelledby="welcome-heading">
+          <header className="dashboard-topbar">
+            <button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></button>
+            <div className="topbar-actions">
+              <button type="button" className="notification-button" aria-label={notificationUnread ? 'Notifications, 1 unread' : 'Notifications'} onClick={() => openPanel('notifications')}>
+                <span><Bell size={27} />{notificationUnread && <small aria-hidden="true">1</small>}</span>
+              </button>
+              <button type="button" className="profile-button" onClick={() => openPanel('profile')}><span className="avatar" aria-hidden="true">AJ</span><span>Aditya Jamge</span><ChevronDown size={17} /></button>
+            </div>
+          </header>
+          <div className="hero-copy content-width">
+            <p className="hero-eyebrow">Welcome back,</p>
+            <h1 id="welcome-heading">Aditya! <span aria-hidden="true">👋</span></h1>
+            <p className="hero-description">Bring your friends together and make<br className="hero-line-break" /> gifting more meaningful this winter.</p>
+            <div className="hero-actions">
+              <button type="button" className="button button-primary" onClick={() => openPanel('create')}><Plus size={26} /> Create Event</button>
+              <button type="button" className="button button-secondary" onClick={() => openPanel('join')}><UserRoundPlus size={25} /> Join Event</button>
+            </div>
+          </div>
+        </section>
+
+        <div className="dashboard-content content-width">
+          <section className="overview" aria-label="Exchange overview">
+            <dl className="stats-card">
+              <Snowflake className="frost frost-top" aria-hidden="true" />
+              <Snowflake className="frost frost-bottom" aria-hidden="true" />
+              {stats.map(({ label, icon: Icon, value }) => (
+                <div className="stat" key={label}>
+                  <Icon aria-hidden="true" />
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <section className="concierge-card" aria-labelledby="concierge-title">
+              <div className="concierge-copy">
+                <h2 id="concierge-title">AI Gift Concierge <Sparkles size={22} aria-hidden="true" /></h2>
+                <p>Get personalized, budget-friendly gift ideas for your Secret Santa.</p>
+                <button type="button" className="button button-secondary button-small" onClick={() => openPanel('concierge')}>Get Gift Ideas <ArrowRight size={17} /></button>
+              </div>
+            </section>
+          </section>
+
+          <section className="dashboard-section events-section" aria-labelledby="events-heading">
+            <header className="section-heading">
+              <h2 id="events-heading"><CalendarDays aria-hidden="true" /> Your Events</h2>
+              <button type="button" className="text-button" onClick={() => openPanel('events')}>View All <ArrowRight size={18} /></button>
+            </header>
+            <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>
+          </section>
+
+          <section className="dashboard-section" aria-labelledby="actions-heading">
+            <header className="section-heading"><h2 id="actions-heading"><Sparkles aria-hidden="true" /> Quick Actions</h2></header>
+            <div className="quick-grid">{quickActions.map(({ view, label, icon: Icon }) => (
+              <button type="button" className="quick-action" key={view} onClick={() => openPanel(view)}><Icon aria-hidden="true" /><span>{label}</span></button>
+            ))}</div>
+          </section>
+        </div>
+      </main>
+
+      {panel && panelTitle && (
+        <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
+          {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
+          {panel.view === 'join' && <JoinEvent onJoin={joinEvent} />}
+          {panel.view === 'events' && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}
+          {panel.view === 'event' && selectedEvent && <EventDetails exchange={selectedEvent} delivery={delivery[selectedEvent.id] ?? 'Preparing'} onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))} onInvite={() => openPanel('invite', selectedEvent.id)} />}
+          {panel.view === 'wishlist' && <Wishlist items={wishlist} onAdd={(item) => setWishlist((current) => [item, ...current])} onRemove={(id) => setWishlist((current) => current.filter((item) => item.id !== id))} />}
+          {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0].budget} />}
+          {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
+          {panel.view === 'notifications' && <Notifications />}
+          {panel.view === 'invite' && <Invite exchanges={events} initialId={panel.id} />}
+          {panel.view === 'profile' && <div className="profile-panel"><span className="avatar" aria-hidden="true">AJ</span><div><strong>Aditya Jamge</strong><p>Keep your gift preferences up to date for your Santa.</p><button type="button" className="text-button" onClick={() => openPanel('wishlist')}>Update Wishlist <ArrowRight size={16} /></button></div></div>}
+        </Panel>
+      )}
+      {notice && <div className="toast" role="status"><Check size={19} /> {notice}<button type="button" className="icon-button" onClick={() => setNotice('')} aria-label="Dismiss confirmation"><X size={17} /></button></div>}
+    </div>
+  );
+}

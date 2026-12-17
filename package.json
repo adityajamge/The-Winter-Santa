@@ -1,0 +1,25 @@
+{
+  "name": "the-winter-santa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["frontend", "backend"],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names frontend,backend \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
+    "build": "npm run check:aws && npm run build --workspaces",
+    "check:aws": "tsc --project amplify/tsconfig.json",
+    "start": "npm run start --workspace backend"
+  },
+  "devDependencies": {
+    "@aws-amplify/backend": "^1.25.1",
+    "@aws-amplify/backend-cli": "^1.10.0",
+    "aws-cdk-lib": "^2.234.1",
+    "concurrently": "^9.2.1",
+    "constructs": "^10.4.0",
+    "esbuild": "^0.27.2",
+    "typescript": "^5.9.3"
+  }
+}

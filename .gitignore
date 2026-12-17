@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+/.amplify/
+/amplify_outputs.json
+/cdk.out/
