@@ -4,12 +4,14 @@ import { createRoot } from 'react-dom/client';
 import '@aws-amplify/ui-react/styles.css';
 import santaCap from './assets/santa-cap.png';
 import { hasCognitoConfiguration } from './configure-amplify';
+import { RegistrationFormFields, registrationFields, registrationServices } from './registration';
 import './dashboard/dashboard.css';
 
 const App = lazy(() => import('./App'));
 const dashboardLoading = <p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>;
 
 const authComponents = {
+  SignUp: { FormFields: RegistrationFormFields },
   Header: () => (
     <a className="dashboard-auth-brand" href="/">
       <img src={santaCap} alt="" width="58" height="44" />
@@ -34,7 +36,13 @@ function DashboardEntry() {
   }
 
   return (
-    <Authenticator loginMechanisms={['email']} components={authComponents}>
+    <Authenticator
+      loginMechanisms={['email']}
+      signUpAttributes={['given_name', 'family_name', 'phone_number']}
+      components={authComponents}
+      formFields={registrationFields}
+      services={registrationServices}
+    >
       {({ signOut, user }) => (
         <Suspense fallback={dashboardLoading}>
           {user && signOut

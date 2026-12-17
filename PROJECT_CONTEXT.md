@@ -31,11 +31,20 @@ Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` fro
 | --- | --- |
 | Landing page and React dashboard | Implemented |
 | Cognito email sign-up, sign-in, and sign-out | Implemented |
+| Registration profile details | Implemented on `piyush-patil`. Live Cognito verification is pending deployment. |
 | API Gateway health route | Implemented; public `GET /api/health` |
 | Create Event and My Events API | Implemented; authenticated `POST /api/events` and `GET /api/events` |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
 | GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
+
+### User registration
+
+The dashboard sign-up form requires first name, last name, email, password, and matching password confirmation. Phone number, profile picture URL, city, country, and time zone are optional. The form defaults to India Standard Time (`Asia/Kolkata`) and lets users select another time zone. The phone input defaults to the `+91` dialing code and supports other countries.
+
+Cognito stores names, phone number, picture URL, and time zone as standard attributes and stores city and country as `custom:city` and `custom:country`. Password confirmation stays in the form. A pre-sign-up Lambda enforces nonblank names and validates the picture URL for new self-service registrations. This keeps the existing user pool schema requirements in place so earlier accounts can continue to sign in without adding names. Email verification remains the confirmation step.
+
+Local verification covered the pre-sign-up Lambda and a browser test with mocked Cognito responses. The browser test checked registration with and without optional profile fields, time zone selection, password matching, and the email confirmation screen.
 
 ### DynamoDB table and fields
 
