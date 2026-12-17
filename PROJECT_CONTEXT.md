@@ -13,12 +13,14 @@ At the end of the project, both working branches will be merged into `main`.
 
 Read this file at the start of each new chat before resuming project work. Update it whenever the project makes progress or an important decision is made. Record what changed, why decisions were made, what was verified, and what is still pending or blocked. Keep the relevant sections current and include the update on the working branch alongside the related changes.
 
+Add each new AWS service to the list below as part of the change that introduces it. Record what it does, which feature uses it, and its deployment status. Update the existing entry when a service takes on a new role.
+
 ## AWS services we are using
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
 2. **Amazon Cognito** provides the user pool and app client configured for email sign-in. Guest access through the identity pool is disabled.
 3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. `GET /api/health` is public. `GET /api/events` and `POST /api/events` require a signed-in Cognito access token.
-4. **AWS Lambda** runs the `winter-santa-api` function on Node.js 22. It serves the health check and event API. It uses the Cognito token's verified subject as the event owner, so the browser cannot choose another user's owner ID.
+4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for the health check and event API. The API uses the Cognito token's verified subject as the event owner. The `winter-santa-validate-registration` function runs before Cognito sign-up to validate names and profile picture URLs. The registration function is implemented on `piyush-patil` and awaits live deployment verification.
 5. **Amazon DynamoDB** stores events in an on-demand table with a string `id` partition key and an `EventsByOwner` global secondary index. The Lambda role can get, put, and query items in this table. Hosted branch stacks retain the table on deletion.
 
 ### Deployment setup
