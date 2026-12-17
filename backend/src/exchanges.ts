@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { eventsOwnerIndex, type CreateExchangeRequest, type ExchangeDetails, type SavedExchange } from './exchanges-contract.ts';
 
 export type ExchangeRecord = {
@@ -13,10 +13,15 @@ export type ExchangeRecord = {
 
 export type MembershipRecord = {
   id: string;
-  eventOwnerId: string;
+  eventOwnerId?: string;
   createdAt: string;
   eventKey: string;
+  state?: 'joined' | 'left' | 'removed' | 'approved';
+  version?: string;
 };
+
+export type Transaction = NonNullable<TransactWriteCommandInput['TransactItems']>;
+export const maxTransactionAttempts = 4;
 
 export const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -44,10 +49,43 @@ export async function getExchangeRecord(id: string): Promise<ExchangeRecord | un
 }
 
 export async function getMembership(userId: string, membershipId: string): Promise<MembershipRecord | undefined> {
+  return readMembership(membershipKey(userId, membershipId));
+}
+
+export async function readMembership(id: string): Promise<MembershipRecord | undefined> {
   const { Item } = await db.send(new GetCommand({
-    TableName: tableName(), Key: { id: membershipKey(userId, membershipId) }, ConsistentRead: true,
+    TableName: tableName(), Key: { id }, ConsistentRead: true,
   }));
   return Item as MembershipRecord | undefined;
+}
+
+export function membershipState(membership: MembershipRecord): NonNullable<MembershipRecord['state']> {
+  return membership.state ?? 'joined';
+}
+
+export function membershipVersion(membership: MembershipRecord): string {
+  return membership.version ?? membership.createdAt;
+}
+
+export function membershipCondition(membership: MembershipRecord) {
+  return {
+    ConditionExpression: membership.version ? '#version = :expected' : 'attribute_not_exists(#version) AND createdAt = :expected',
+    ExpressionAttributeNames: { '#version': 'version' },
+    ExpressionAttributeValues: { ':expected': membershipVersion(membership) },
+  };
+}
+
+export async function writeTransaction(items: Transaction): Promise<boolean> {
+  try {
+    await db.send(new TransactWriteCommand({ TransactItems: items }));
+    return true;
+  } catch (error) {
+    if (!(error instanceof TransactionCanceledException) || error.CancellationReasons?.some(({ Code }) => (
+      Code && !['None', 'ConditionalCheckFailed', 'TransactionConflict'].includes(Code)
+    ))) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 40));
+    return false;
+  }
 }
 
 export function exchangeForUser(record: ExchangeRecord, userId: string): SavedExchange {
@@ -56,10 +94,20 @@ export function exchangeForUser(record: ExchangeRecord, userId: string): SavedEx
   return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, exclusions, isOrganizer };
 }
 
+export async function getAccessibleExchange(userId: string, id: string) {
+  if (id.length !== 43) {
+    const record = await getExchangeRecord(eventKey(userId, id));
+    return record && { record, membership: undefined };
+  }
+  const membership = await getMembership(userId, id);
+  if (!membership || membershipState(membership) !== 'joined') return;
+  const record = await getExchangeRecord(membership.eventKey);
+  return record && { record, membership };
+}
+
 export async function getExchange(userId: string, id: string): Promise<SavedExchange | undefined> {
-  const key = id.length === 43 ? (await getMembership(userId, id))?.eventKey : eventKey(userId, id);
-  if (!key) return;
-  const record = await getExchangeRecord(key);
+  const access = await getAccessibleExchange(userId, id);
+  const record = access?.record;
   return record && exchangeForUser(record, userId);
 }
 
@@ -76,7 +124,13 @@ export async function listExchanges(userId: string): Promise<SavedExchange[]> {
   for await (const page of pages) {
     const records = (page.Items ?? []) as (ExchangeRecord | MembershipRecord)[];
     const pageEvents = await Promise.all(records.map(async (record) => {
-      const event = 'eventKey' in record ? await getExchangeRecord(record.eventKey) : record;
+      if ('eventKey' in record) {
+        const membership = await readMembership(record.id);
+        if (!membership || membershipState(membership) !== 'joined' || membership.eventOwnerId !== userId) return;
+        const event = await getExchangeRecord(membership.eventKey);
+        return event && exchangeForUser(event, userId);
+      }
+      const event = await getExchangeRecord(record.id);
       return event && exchangeForUser(event, userId);
     }));
     exchanges.push(...pageEvents.filter((event) => event !== undefined));

@@ -4,7 +4,8 @@ import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
 import { Invite } from './dashboard/Invite';
-import { loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
+import { Participants } from './dashboard/Participants';
+import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
 import { eventArtwork, formatDrawDate, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
 
 const titles = {
@@ -70,6 +71,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const [notice, setNotice] = useState('');
   const menuButton = useRef<HTMLButtonElement>(null);
   const dashboardLink = useRef<HTMLAnchorElement>(null);
+  const pendingIndex = useRef(new Set<string>());
 
   useEffect(() => {
     document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
@@ -88,11 +90,22 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   useEffect(() => {
     if (!signedIn) return;
     const request = new AbortController();
-    loadEvents(request.signal).then((saved) => {
+    loadEvents(request.signal).then(async (saved) => {
       if (request.signal.aborted) return;
       const loadedIds = new Set(saved.map((exchange) => exchange.id));
-      // Keep completed saves that the DynamoDB index has not returned yet.
-      setEvents((current) => [...current.filter((exchange) => !loadedIds.has(exchange.id)), ...saved]);
+      const pending = [...pendingIndex.current];
+      const unindexed = pending.filter((id) => !loadedIds.has(id));
+      const inaccessible = await Promise.all(unindexed.map(async (id) => {
+        try {
+          await loadEvent(id, request.signal);
+        } catch (error) {
+          if (error instanceof EventsApiError && error.status === 404) return id;
+        }
+      }));
+      if (request.signal.aborted) return;
+      for (const id of [...loadedIds, ...inaccessible]) if (id) pendingIndex.current.delete(id);
+      const stillPending = new Set(pendingIndex.current);
+      setEvents((current) => [...current.filter((exchange) => stillPending.has(exchange.id)), ...saved]);
       setEventsStatus('ready');
     }).catch(() => {
       if (!request.signal.aborted) setEventsStatus('error');
@@ -107,6 +120,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     const request = new AbortController();
     loadEvent(eventId, request.signal).then((event) => {
       if (request.signal.aborted) return;
+      pendingIndex.current.add(event.id);
       setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)]);
       setPanel({ view: 'event', id: event.id });
     }).catch((error: Error) => {
@@ -138,9 +152,23 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
       ...fields, id: requestId, participants: 1, status: 'scheduled', exclusions: 0,
       image: eventArtwork[events.length % eventArtwork.length], isOrganizer: false,
     };
+    if (signedIn) pendingIndex.current.add(exchange.id);
     setEvents((current) => [exchange, ...current.filter((item) => item.id !== exchange.id)]);
     setPanel((current) => current === panel ? { view: 'event', id: exchange.id } : current);
     setNotice(signedIn ? 'Event saved to My Events.' : 'Event created for this session.');
+  }
+
+  function leaveEvent(id: string) {
+    pendingIndex.current.delete(id);
+    setEvents((current) => current.filter((event) => event.id !== id));
+    setPanel((current) => current?.id === id ? undefined : current);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('event') === id) {
+      url.searchParams.delete('event');
+      window.history.replaceState(null, '', url);
+    }
+    setNotice('You left the event.');
+    refreshEvents();
   }
 
   const selectedEvent = events.find((event) => event.id === panel?.id);
@@ -257,6 +285,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
           {panel.view === 'event' && selectedEvent && (
             <EventDetails
               exchange={selectedEvent}
+              participants={signedIn && <Participants event={selectedEvent} onChange={refreshEvents} onLeave={() => leaveEvent(selectedEvent.id)} />}
               delivery={delivery[selectedEvent.id] ?? 'Preparing'}
               onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))}
               onInvite={selectedEvent.isOrganizer && selectedEvent.status === 'scheduled' ? () => openPanel('invite', selectedEvent.id) : undefined}

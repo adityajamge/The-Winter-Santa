@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Check, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, wishlistKinds, type ChatMessage, type DeliveryStage, type Exchange, type WishlistItem } from './model';
 
@@ -75,26 +75,23 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
   );
 }
 
-export function EventDetails({ exchange, delivery, onDelivery, onInvite }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void }) {
+export function EventDetails({ exchange, delivery, onDelivery, onInvite, participants }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; participants?: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
 
   return (
     <div className="panel-stack">
       <dl className="event-facts">
         <div><dt>Budget</dt><dd>{formatBudget(exchange.budget)}</dd></div>
-        <div><dt>Participants</dt><dd>{exchange.participants}</dd></div>
+        {!participants && <div><dt>Participants</dt><dd>{exchange.participants}</dd></div>}
         <div><dt>Draw date</dt><dd>{formatDrawDate(exchange.drawDate)}</dd></div>
       </dl>
+      {participants}
       <section className="panel-section">
         <h3><LockKeyhole size={18} /> Private draw</h3>
         <p>{exchange.exclusions === 1 ? '1 excluded pair' : `${exchange.exclusions} excluded pairs`}. A valid draw skips self-matches and all excluded pairs.</p>
         {exchange.recipient && !revealed && <button type="button" className="button button-primary button-small" onClick={() => setRevealed(true)}><Gift size={17} /> Reveal my recipient</button>}
         {exchange.recipient && revealed && <div className="reveal-card" role="status"><Gift size={28} /><div><small>Your demo recipient</small><strong>{exchange.recipient}</strong></div></div>}
         {!exchange.recipient && <p className="field-hint">Your recipient appears here once the draw is ready.</p>}
-      </section>
-      <section className="panel-section">
-        <h3><Users size={18} /> Late dropout plan</h3>
-        <p>Recheck the exclusions, keep as many existing matches as possible, and privately notify participants whose assignment changes.</p>
       </section>
       {exchange.status === 'active' && (
         <label className="panel-label">Gift delivery<select value={delivery} onChange={(event) => onDelivery(event.target.value as DeliveryStage)}>{deliveryStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>

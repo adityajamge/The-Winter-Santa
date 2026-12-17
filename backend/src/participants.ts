@@ -1,0 +1,121 @@
+import { randomUUID } from 'node:crypto';
+import { CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { paginateQuery } from '@aws-sdk/lib-dynamodb';
+import { membersByEventIndex, type Participant, type ParticipantRoster } from './exchanges-contract.ts';
+import { db, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
+
+const cognito = new CognitoIdentityProviderClient({});
+type Failure = { status: 403 | 404 | 409; message: string };
+const eventMissing: Failure = { status: 404, message: 'Event not found.' };
+const membershipMissing: Failure = { status: 404, message: 'Participant not found.' };
+const eventClosed: Failure = { status: 409, message: 'Membership changes close after the Secret Santa draw.' };
+const membershipChanged: Failure = { status: 409, message: 'This membership changed. Refresh the roster and try again.' };
+
+async function participantName(id: string, role: Participant['role']): Promise<string> {
+  const pool = process.env.USER_POOL_ID;
+  if (pool) {
+    const { Users } = await cognito.send(new ListUsersCommand({ UserPoolId: pool, Filter: `sub = ${JSON.stringify(id)}`, Limit: 1 }));
+    const attributes = Users?.[0]?.Attributes;
+    const attribute = (key: string) => attributes?.find(({ Name }) => Name === key)?.Value?.trim();
+    const fullName = [attribute('given_name'), attribute('family_name')].filter(Boolean).join(' ');
+    const displayName = fullName || attribute('name');
+    if (displayName) return displayName;
+  }
+  return role === 'organizer' ? 'Organizer' : 'Participant';
+}
+
+export async function listParticipants(userId: string, eventId: string): Promise<ParticipantRoster | Failure> {
+  const access = await getAccessibleExchange(userId, eventId);
+  if (!access) return eventMissing;
+  const { record, membership } = access;
+  const isOrganizer = record.eventOwnerId === userId;
+  const canManageMembership = record.exchange.status === 'scheduled';
+  const memberships = new Map<string, MembershipRecord>();
+  if (membership) memberships.set(membership.id, membership);
+
+  const pages = paginateQuery({ client: db }, {
+    TableName: tableName(), IndexName: membersByEventIndex,
+    KeyConditionExpression: 'eventKey = :eventKey', ExpressionAttributeValues: { ':eventKey': record.id },
+  });
+  for await (const page of pages) {
+    const current = await Promise.all((page.Items ?? []).map(({ id }) => readMembership(id)));
+    for (const member of current) if (member?.eventKey === record.id) memberships.set(member.id, member);
+  }
+  if (membership) {
+    const current = await readMembership(membership.id);
+    if (!current || membershipState(current) !== 'joined') return eventMissing;
+    memberships.set(current.id, current);
+  }
+
+  const owner: Participant = {
+    id: record.eventOwnerId, name: await participantName(record.eventOwnerId, 'organizer'),
+    role: 'organizer', isYou: isOrganizer, joinedAt: record.createdAt,
+  };
+  const participants = [owner];
+  const removed: Participant[] = [];
+  const visible = [...memberships.values()].filter((member) => (
+    membershipState(member) === 'joined' || (isOrganizer && canManageMembership && membershipState(member) === 'removed')
+  ));
+  visible.sort((first, second) => first.createdAt.localeCompare(second.createdAt));
+  const batchSize = 5;
+  for (let offset = 0; offset < visible.length; offset += batchSize) {
+    const entries = await Promise.all(visible.slice(offset, offset + batchSize).map(async (member) => {
+      const id = member.id.split('#')[1];
+      const isYou = userId === id;
+      const participant: Participant = {
+        id, name: await participantName(id, 'participant'), role: 'participant', isYou, joinedAt: member.createdAt,
+        version: isOrganizer || isYou ? membershipVersion(member) : undefined,
+      };
+      return { participant, removed: membershipState(member) === 'removed' };
+    }));
+    for (const entry of entries) (entry.removed ? removed : participants).push(entry.participant);
+  }
+  return { count: record.exchange.participants, canManageMembership, participants, removed };
+}
+
+export type MembershipAction = 'remove' | 'leave' | 'approve';
+
+export async function changeMembership(
+  userId: string, eventId: string, targetId: string, version: string, action: MembershipAction,
+): Promise<Failure | undefined> {
+  const isLeave = action === 'leave';
+  const isApproval = action === 'approve';
+  const nextState = isLeave ? 'left' : isApproval ? 'approved' : 'removed';
+  const TableName = tableName();
+
+  for (let attempt = 0; attempt < maxTransactionAttempts; attempt += 1) {
+    const directId = eventId.length !== 43;
+    const ownMembership = directId ? undefined : await getMembership(userId, eventId);
+    const key = directId ? eventKey(userId, eventId) : ownMembership?.eventKey;
+    const event = key ? await getExchangeRecord(key) : undefined;
+    if (!event || (ownMembership && !isLeave && membershipState(ownMembership) !== 'joined')) return eventMissing;
+    const isOrganizer = event.eventOwnerId === userId;
+    if (isOrganizer && targetId === userId) return { status: 403, message: 'The organizer must stay in their event.' };
+    if (!isLeave && !isOrganizer) return { status: 403, message: 'Only the organizer can manage other participants.' };
+    if (event.exchange.status !== 'scheduled') return eventClosed;
+
+    const member = isLeave ? ownMembership : await getMembership(targetId, memberEventId(event));
+    if (!member || member.eventKey !== event.id) return membershipMissing;
+    const state = membershipState(member);
+    if (state === nextState) return;
+    if (version !== membershipVersion(member) || state !== (isApproval ? 'removed' : 'joined')) return membershipChanged;
+
+    const updated: MembershipRecord = {
+      id: member.id, eventKey: member.eventKey, createdAt: member.createdAt, state: nextState, version: randomUUID(),
+    };
+    const openEvent = {
+      TableName, Key: { id: event.id }, ConditionExpression: 'exchange.#status = :scheduled',
+      ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':scheduled': 'scheduled' },
+    };
+    const eventChange: Transaction[number] = isApproval ? { ConditionCheck: openEvent } : { Update: {
+      ...openEvent, UpdateExpression: 'SET exchange.participants = exchange.participants - :one',
+      ConditionExpression: `${openEvent.ConditionExpression} AND exchange.participants > :one`,
+      ExpressionAttributeValues: { ...openEvent.ExpressionAttributeValues, ':one': 1 },
+    } };
+    if (await writeTransaction([
+      { Put: { TableName, Item: updated, ...membershipCondition(member) } },
+      eventChange,
+    ])) return;
+  }
+  return membershipChanged;
+}

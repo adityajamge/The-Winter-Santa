@@ -18,10 +18,10 @@ Add each new AWS service to the list below as part of the change that introduces
 ## AWS services we are using
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
-2. **Amazon Cognito** provides email sign-up, verification, and sign-in. Invitees use the same account flow and return to their invitation after authentication. Guest access through the identity pool is disabled.
-3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. The health check and token-based invitation preview are public. Event reads and writes, invitation management, and joining require a Cognito access token.
-4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for health, events, and invitations. It derives the organizer or participant identity from Cognito. The existing `winter-santa-validate-registration` function verifies names and picture URLs before sign-up. The registration and invitation changes await live verification on `piyush-patil`.
-5. **Amazon DynamoDB** stores events, invitation lookups, and memberships in the existing on-demand table. `EventsByOwner` still indexes the original events and now also indexes each member's joined events. The API Lambda uses scoped item reads, writes, updates, deletes, and queries on this table. Hosted branch stacks retain the table on deletion.
+2. **Amazon Cognito** provides email sign-up, verification, and sign-in. Invitees use the same account flow and return to their invitation after authentication. Guest access through the identity pool is disabled. The participant roster reads display names from the existing user pool using the API Lambda's scoped `ListUsers` permission.
+3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. The health check and token-based invitation preview are public. Event reads and writes, invitation management, joining, and participant management require a Cognito access token.
+4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for health, events, invitations, and participant management. It derives the organizer or participant identity from Cognito. The existing `winter-santa-validate-registration` function verifies names and picture URLs before sign-up. The participant changes on `piyush-patil` await live verification.
+5. **Amazon DynamoDB** stores events, invitation lookups, and memberships in the existing on-demand table. `EventsByOwner` indexes organized and active joined events. The participant change defines `MembersByEvent` on the same table. The API Lambda uses scoped item access, transactions, and queries. Hosted branch stacks retain the table on deletion.
 
 ### Deployment setup
 
@@ -39,6 +39,7 @@ The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyus
 | API Gateway health route | Implemented; public `GET /api/health` |
 | Create Event and My Events API | Implemented and verified locally with DynamoDB Local. Live AWS verification is pending. |
 | Event invitation links and membership | Complete on `piyush-patil`. Manual and automated local verification passed. Ready for teammate review. |
+| Participant management | Implemented on `piyush-patil`. Production build, DynamoDB Local integration, and Chrome workflow passed. Shared AWS deployment is pending approval. |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
 | GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
@@ -55,7 +56,7 @@ The frontend production build and the backend and Amplify TypeScript checks pass
 
 The backend defines one application table, with the logical CDK resource name `ApplicationTable`. AWS generates its deployed physical table name. It uses on-demand billing and a string `id` partition key.
 
-The `EventsByOwner` global secondary index has `eventOwnerId` (string) as its partition key and `createdAt` (string, ISO timestamp) as its sort key. It lists a user's organized events by creation time and joined events by membership time.
+The `EventsByOwner` global secondary index has `eventOwnerId` (string) as its partition key and `createdAt` (string, ISO timestamp) as its sort key. It lists a user's organized events by creation time and active joined events by membership time. The participant change defines `MembersByEvent` using `eventKey` and `createdAt`. Existing membership rows already have both attributes, so the index can include them without a data migration.
 
 Organizer event items have these top-level attributes:
 
@@ -69,7 +70,7 @@ Organizer event items have these top-level attributes:
 
 The `exchange` map contains `id` (string), `name` (string), `budget` (number), `drawDate` (string in `YYYY-MM-DD` format), `participants` (number), `status` (`scheduled`, `active`, or `completed`), and `exclusions` (number). Newly created events start with one participant and `scheduled` status. Legacy records with a `code` field remain readable and the API omits that obsolete field.
 
-An `INVITE#<token SHA-256>` item points to its event's table key. A `MEMBER#<Cognito sub>#<event key hash>` item points to the joined event and uses the member's Cognito subject as `eventOwnerId` for the existing index. Membership and the participant count are updated in the same DynamoDB transaction.
+An `INVITE#<token SHA-256>` item points to its event's table key. A `MEMBER#<Cognito sub>#<event key hash>` item points to the joined event. Active members use their Cognito subject as `eventOwnerId` for the existing index. Membership rows now keep a `state` of `joined`, `left`, `removed`, or `approved` and a `version` for conditional updates. Older rows without these attributes count as joined and use `createdAt` as their initial version. A departure or removal clears `eventOwnerId` and retains the row so the invitation API can distinguish voluntary departures from organizer removals. Membership and the participant count are updated in the same DynamoDB transaction.
 
 ### How event data is saved
 
@@ -94,6 +95,16 @@ Piyush's interactive local runner serves the current frontend at `http://127.0.0
 Piyush manually verified the complete invitation workflow in the interactive browser session and confirmed that all automated backend and browser integration tests passed. The final `npm run build` passed during GitHub handoff. The branch is ready for teammate review.
 
 Wishlists, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are still previews.
+
+### Participant management
+
+Signed-in event members see the event roster in Event Details, including the organizer, names, roles, join dates, and total active count. The organizer joins when the event is created. Display names come from Cognito's `given_name`, `family_name`, or `name` attributes. Older accounts with no available name show their event role. The invitation preview stays public and returns only invitation details.
+
+While an event is `scheduled`, participants can leave and use a current invitation to rejoin. The organizer can remove a participant and later approve their return from the removed participants list. Approval permits the participant to use a current invitation and keeps them out of the event until they confirm joining. The organizer stays in the event. The backend rejects normal membership changes once the event is `active` or `completed`. The draw and lifecycle modules will set those statuses when implemented.
+
+Joining, removal, and leaving change the membership and event count atomically. Each mutation checks the membership version to protect a newer enrollment from a delayed request. Event reads and My Events confirm membership against the base table so an outdated index entry cannot restore access.
+
+The production build, invitation regression tests, and participant integration tests passed with local Lambda handlers and DynamoDB Local. API coverage included legacy membership rows, unauthorized access, duplicate requests, removal, departure, approved and voluntary rejoin, stale versions, counts, and post-draw locks. Chrome verified the roster with linked registration and sign-in, removal, departure, My Events, approval, and rejoin using simulated Cognito and API Gateway. The participant change reuses the current AWS services and defines the roster index, authenticated routes, scoped Cognito permission, and API function timeout in the existing infrastructure code. Cloud deployment and live verification remain pending approval.
 
 ## Our problem statement
 

@@ -1,15 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { GetCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { Invitation, InvitationPreview } from './exchanges-contract.ts';
-import { db, eventKey, getExchangeRecord, getMembership, memberEventId, membershipKey, tableName, type ExchangeRecord, type MembershipRecord } from './exchanges.ts';
+import { db, eventKey, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipKey, membershipState, tableName, writeTransaction, type ExchangeRecord, type MembershipRecord, type Transaction } from './exchanges.ts';
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1000;
-const maxAttempts = 4;
-
-type Failure = { status: 404 | 409 | 410; message: string };
+type Failure = { status: 403 | 404 | 409 | 410; message: string };
 type InvitationLookup = { id: string; eventKey: string };
-type Transaction = NonNullable<TransactWriteCommandInput['TransactItems']>;
 
 const eventMissing: Failure = { status: 404, message: 'Event not found.' };
 const linkMissing: Failure = { status: 404, message: 'This invitation is invalid or has been revoked.' };
@@ -21,25 +17,10 @@ function invitationKey(token: string): string {
   return `INVITE#${createHash('sha256').update(token).digest('hex')}`;
 }
 
-async function writeTransaction(items: Transaction): Promise<boolean> {
-  try {
-    await db.send(new TransactWriteCommand({ TransactItems: items }));
-    return true;
-  } catch (error) {
-    if (!(error instanceof TransactionCanceledException) || error.CancellationReasons?.some(({ Code }) => (
-      Code && !['None', 'ConditionalCheckFailed', 'TransactionConflict'].includes(Code)
-    ))) throw error;
-
-    // Concurrent joins and invitations can update the same event item.
-    await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 40));
-    return false;
-  }
-}
-
 export async function issueInvitation(ownerId: string, eventId: string, regenerate: boolean): Promise<Invitation | Failure> {
   const id = eventKey(ownerId, eventId);
   const TableName = tableName();
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  for (let attempt = 0; attempt < maxTransactionAttempts; attempt += 1) {
     const event = await getExchangeRecord(id);
     if (!event) return eventMissing;
     if (event.exchange.status !== 'scheduled') return eventClosed;
@@ -73,7 +54,7 @@ export async function issueInvitation(ownerId: string, eventId: string, regenera
 export async function revokeInvitation(ownerId: string, eventId: string): Promise<Failure | undefined> {
   const id = eventKey(ownerId, eventId);
   const TableName = tableName();
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  for (let attempt = 0; attempt < maxTransactionAttempts; attempt += 1) {
     const event = await getExchangeRecord(id);
     if (!event) return eventMissing;
     if (!event.invitation) return;
@@ -113,20 +94,25 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
 
 export async function joinInvitation(userId: string, token: string): Promise<{ eventId: string } | Failure> {
   const TableName = tableName();
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  for (let attempt = 0; attempt < maxTransactionAttempts; attempt += 1) {
     const invitation = await resolveInvitation(token);
     if ('status' in invitation) return invitation;
     const { event } = invitation;
     if (event.eventOwnerId === userId) return { eventId: event.exchange.id };
 
     const eventId = memberEventId(event);
-    if (await getMembership(userId, eventId)) return { eventId };
+    const previous = await getMembership(userId, eventId);
+    if (previous && membershipState(previous) === 'joined') return { eventId };
+    if (previous && membershipState(previous) === 'removed') {
+      return { status: 403, message: 'Ask the organizer to approve your rejoin before using the invitation link.' };
+    }
 
     const membership: MembershipRecord = {
       id: membershipKey(userId, eventId), eventOwnerId: userId, createdAt: new Date().toISOString(), eventKey: event.id,
+      state: 'joined', version: randomUUID(),
     };
     if (await writeTransaction([
-      { Put: { TableName, Item: membership, ConditionExpression: 'attribute_not_exists(id)' } },
+      { Put: { TableName, Item: membership, ...(previous ? membershipCondition(previous) : { ConditionExpression: 'attribute_not_exists(id)' }) } },
       { Update: {
         TableName, Key: { id: event.id },
         UpdateExpression: 'SET exchange.participants = exchange.participants + :one',

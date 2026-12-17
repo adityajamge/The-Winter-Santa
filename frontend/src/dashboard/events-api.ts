@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type SavedExchange } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type ParticipantRoster, type SavedExchange } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 
 export class EventsApiError extends Error {
@@ -23,7 +23,7 @@ async function requestEvents<T>(path: string, options: RequestInit, requiresAuth
   if (options.body) headers.set('content-type', 'application/json');
   const response = await fetch(new URL(path, endpoint), { ...options, headers });
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     throw new EventsApiError(response.status, 'Sign in again to access your events.');
   }
   if (!response.ok) {
@@ -52,6 +52,18 @@ export async function saveEvent(input: CreateExchangeRequest): Promise<Exchange>
 export async function loadEvent(id: string, signal: AbortSignal): Promise<Exchange> {
   const { event } = await requestEvents<{ event: SavedExchange }>(`${eventsPath}/${encodeURIComponent(id)}`, { signal });
   return withArtwork(event);
+}
+
+export async function loadParticipants(id: string, signal: AbortSignal): Promise<ParticipantRoster> {
+  const { roster } = await requestEvents<{ roster: ParticipantRoster }>(`${eventsPath}/${encodeURIComponent(id)}/participants`, { signal });
+  return roster;
+}
+
+export async function changeMembership(id: string, participantId: string, version: string, action: 'remove' | 'leave' | 'approve'): Promise<void> {
+  const eventPath = `${eventsPath}/${encodeURIComponent(id)}`;
+  const memberPath = `${eventPath}/participants/${encodeURIComponent(participantId)}`;
+  const path = action === 'leave' ? `${eventPath}/membership` : action === 'approve' ? `${memberPath}/approve` : memberPath;
+  await requestEvents(path, { method: action === 'approve' ? 'POST' : 'DELETE', body: JSON.stringify({ version }) });
 }
 
 export async function issueInvitation(id: string, regenerate: boolean, signal?: AbortSignal): Promise<Invitation> {

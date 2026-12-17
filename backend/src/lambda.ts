@@ -4,10 +4,11 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventInvitationPath, eventsPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
+import { changeMembership, listParticipants, type MembershipAction } from './participants.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -22,10 +23,15 @@ function json(statusCode: number, body: unknown): APIGatewayProxyStructuredResul
 }
 
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
+const membershipRoutes = new Map<string, MembershipAction>([
+  [`DELETE ${eventMembershipPath}`, 'leave'], [`DELETE ${eventParticipantPath}`, 'remove'],
+  [`POST ${participantApprovalPath}`, 'approve'],
+]);
 const privateRoutes = new Set([
   `GET ${eventsPath}`, `POST ${eventsPath}`, `GET ${eventDetailsPath}`,
   `POST ${eventInvitationPath}`, `PUT ${eventInvitationPath}`, `DELETE ${eventInvitationPath}`,
   `POST ${invitationJoinPath}`,
+  `GET ${eventParticipantsPath}`, ...membershipRoutes.keys(),
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -86,9 +92,26 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     }
 
     const eventId = event.pathParameters?.eventId ?? '';
+    if (!uuidPattern.test(eventId) && !isInvitationToken(eventId)) return json(404, { message: 'Event not found.' });
     if (routeKey === `GET ${eventDetailsPath}`) {
-      const exchange = (uuidPattern.test(eventId) || isInvitationToken(eventId)) && await getExchange(userId, eventId);
+      const exchange = await getExchange(userId, eventId);
       return exchange ? json(200, { event: exchange }) : json(404, { message: 'Event not found.' });
+    }
+
+    if (routeKey === `GET ${eventParticipantsPath}`) {
+      const roster = await listParticipants(userId, eventId);
+      return 'status' in roster ? json(roster.status, { message: roster.message }) : json(200, { roster });
+    }
+
+    const action = membershipRoutes.get(routeKey);
+    if (action) {
+      const target = action === 'leave' ? userId : event.pathParameters?.participantId;
+      const version = parseBody(event)?.version;
+      if (!target || !/^[a-zA-Z0-9._@+-]{1,128}$/.test(target) || typeof version !== 'string' || !version || version.length > 64) {
+        return json(400, { message: 'A valid participant and membership version are required.' });
+      }
+      const error = await changeMembership(userId, eventId, target, version, action);
+      return error ? json(error.status, { message: error.message }) : json(200, { updated: true });
     }
 
     if (!uuidPattern.test(eventId)) return json(404, { message: 'Event not found.' });

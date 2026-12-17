@@ -4,7 +4,7 @@ import { CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
-import { eventDetailsPath, eventInvitationPath, eventsApiName, eventsOwnerIndex, eventsPath, invitationJoinPath, invitationPreviewPath } from '../backend/src/exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsApiName, eventsOwnerIndex, eventsPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
@@ -41,6 +41,10 @@ httpApi.addRoutes({
 httpApi.addRoutes({ path: eventDetailsPath, methods: [HttpMethod.GET], integration });
 httpApi.addRoutes({ path: eventInvitationPath, methods: [HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE], integration });
 httpApi.addRoutes({ path: invitationJoinPath, methods: [HttpMethod.POST], integration });
+httpApi.addRoutes({ path: eventParticipantsPath, methods: [HttpMethod.GET], integration });
+httpApi.addRoutes({ path: eventParticipantPath, methods: [HttpMethod.DELETE], integration });
+httpApi.addRoutes({ path: eventMembershipPath, methods: [HttpMethod.DELETE], integration });
+httpApi.addRoutes({ path: participantApprovalPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({
   path: invitationPreviewPath, methods: [HttpMethod.POST], authorizer: new HttpNoneAuthorizer(), integration,
 });
@@ -56,9 +60,16 @@ table.addGlobalSecondaryIndex({
   partitionKey: { name: 'eventOwnerId', type: AttributeType.STRING },
   sortKey: { name: 'createdAt', type: AttributeType.STRING },
 });
+table.addGlobalSecondaryIndex({
+  indexName: membersByEventIndex,
+  partitionKey: { name: 'eventKey', type: AttributeType.STRING },
+  sortKey: { name: 'createdAt', type: AttributeType.STRING },
+});
 table.grant(backend.apiFunction.resources.lambda,
-  'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
+  'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem');
 backend.apiFunction.addEnvironment('EVENTS_TABLE_NAME', table.tableName);
+backend.apiFunction.addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
+backend.auth.resources.userPool.grant(backend.apiFunction.resources.lambda, 'cognito-idp:ListUsers');
 
 backend.addOutput({
   custom: {
