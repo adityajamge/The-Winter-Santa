@@ -9,15 +9,21 @@
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
 2. **Amazon Cognito** provides the user pool and app client configured for email sign-in. Guest access through the identity pool is disabled.
-3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. Routes inherit the Cognito authorizer by default. The public `GET /api/health` route is available for deployment checks.
-4. **AWS Lambda** runs the `winter-santa-api` function on Node.js 22. It currently responds to the health check with `{"status":"ok"}`.
-5. **Amazon DynamoDB** provides an on-demand table in AWS with a string partition key named `id`. The table is provisioned for app data. Saving exchanges and wishlists still needs to be wired into the app.
+3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. `GET /api/health` is public. `GET /api/events` and `POST /api/events` require a signed-in Cognito access token.
+4. **AWS Lambda** runs the `winter-santa-api` function on Node.js 22. It serves the health check and event API. It uses the Cognito token's verified subject as the event owner, so the browser cannot choose another user's owner ID.
+5. **Amazon DynamoDB** stores events in an on-demand table with a string `id` partition key and an `EventsByOwner` global secondary index. The Lambda role can get, put, and query items in this table. Hosted branch stacks retain the table on deletion.
 
 ### Deployment setup
 
 Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` from branch `main` and runs the build from the repository root. The build uses an Amplify IAM service role to deploy the backend. The root [`amplify.yml`](amplify.yml) runs `npx ampx pipeline-deploy` first. That step generates `amplify_outputs.json` with the Cognito settings and API Gateway URL. Amplify then builds React and publishes `frontend/dist`.
 
-The dashboard currently uses sample data. The team plans to remove the earlier Amplify Gen 3 frontend preview.
+### Current data integration
+
+Signed-in **Create Event** saves an exchange by calling API Gateway, which invokes Lambda and writes to DynamoDB. **My Events** calls the same API and lists events for the signed-in user. Event records include the name, budget, draw date, status, participant count, and invite code. The API derives ownership from Cognito and checks required fields on the server. Repeated submissions with the same request ID are safe to retry.
+
+The app does not use a local DynamoDB database. With the ignored `amplify_outputs.json` file present, the local frontend uses the configured AWS Cognito and API Gateway endpoints, and event changes are saved in the AWS table. Without AWS configuration, the dashboard opens its in-memory sample preview.
+
+Wishlists, joining events, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are not yet persisted. The earlier Amplify Gen 3 frontend preview is not part of the current setup.
 
 ## Our problem statement
 

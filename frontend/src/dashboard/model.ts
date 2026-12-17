@@ -1,19 +1,12 @@
+import type { SavedExchange } from '../../../backend/src/exchanges-contract';
 import gifts from '../assets/event-gifts.jpg';
 import cabin from '../assets/event-cabin.jpg';
 import snowman from '../assets/event-snowman.jpg';
 
 export const eventArtwork = [gifts, cabin, snowman];
 
-export type Exchange = {
-  id: string;
-  name: string;
-  participants: number;
-  budget: number;
-  drawDate: string;
-  status: 'active' | 'scheduled' | 'completed';
+export type Exchange = SavedExchange & {
   image: string;
-  code: string;
-  exclusions: number;
   recipient?: string;
 };
 

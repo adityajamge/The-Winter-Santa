@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, Check, Copy, Gift, Heart, LockKeyhole, Mail, Plus, Send, Sparkles, Trash2, Users, X } from 'lucide-react';
+import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, wishlistKinds, type ChatMessage, type DeliveryStage, type Exchange, type WishlistItem } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -30,23 +31,46 @@ export function Panel({ title, children, onClose }: { title: string; children: R
   );
 }
 
-export function CreateEvent({ onCreate }: { onCreate: (event: Pick<Exchange, 'name' | 'budget' | 'drawDate'>) => void }) {
-  function submit(event: FormEvent<HTMLFormElement>) {
+export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequest) => Promise<void> }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  const previousRequest = useRef<{ details: string; id: string }>(undefined);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending.current) return;
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get('name')).trim();
-    if (name) onCreate({ name, budget: Number(fields.get('budget')), drawDate: String(fields.get('drawDate')) });
+    if (!name) return;
+
+    const input = { name, budget: Number(fields.get('budget')), drawDate: String(fields.get('drawDate')) };
+    const details = JSON.stringify(input);
+    const requestId = previousRequest.current?.details === details ? previousRequest.current.id : crypto.randomUUID();
+    previousRequest.current = { details, id: requestId };
+    pending.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await onCreate({ ...input, requestId });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not save the event. Try again.');
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
   }
 
   return (
     <form className="panel-form" onSubmit={submit}>
-      <label>Event name<input name="name" placeholder="e.g. Friends across cities" maxLength={70} pattern=".*\S.*" required /></label>
+      <label>Event name<input name="name" placeholder="e.g. Friends across cities" maxLength={70} pattern=".*\S.*" disabled={saving} required /></label>
       <div className="form-grid">
-        <label>Gift budget (₹)<input name="budget" type="number" min={1} max={1000000} placeholder="500" required /></label>
-        <label>Draw date<input name="drawDate" type="date" required /></label>
+        <label>Gift budget (₹)<input name="budget" type="number" min={1} max={1000000} placeholder="500" disabled={saving} required /></label>
+        <label>Draw date<input name="drawDate" type="date" disabled={saving} required /></label>
       </div>
       <p className="panel-note"><LockKeyhole size={16} /> Recipient assignments are designed to be shown privately to each Santa.</p>
-      <button className="button button-primary panel-submit" type="submit"><Plus size={19} /> Create Event</button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button button-primary panel-submit" type="submit" disabled={saving}><Plus size={19} /> {saving ? 'Saving event…' : 'Create Event'}</button>
     </form>
   );
 }
@@ -205,10 +229,12 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
   );
 }
 
-export function Invite({ exchanges, initialId }: { exchanges: Exchange[]; initialId?: string }) {
-  const [id, setId] = useState(initialId ?? exchanges[0].id);
+export function Invite({ exchanges, initialId, connected }: { exchanges: Exchange[]; initialId?: string; connected: boolean }) {
+  const [id, setId] = useState(initialId ?? exchanges[0]?.id ?? '');
   const [feedback, setFeedback] = useState('');
-  const code = exchanges.find((exchange) => exchange.id === id)?.code ?? exchanges[0].code;
+  const exchange = exchanges.find((item) => item.id === id) ?? exchanges[0];
+  if (!exchange) return <p className="field-hint">Create an event to get an invite code.</p>;
+  const { code } = exchange;
 
   async function copy() {
     try {
@@ -223,7 +249,7 @@ export function Invite({ exchanges, initialId }: { exchanges: Exchange[]; initia
     <div className="panel-stack">
       <label className="panel-label">Event<select value={id} onChange={(event) => { setId(event.target.value); setFeedback(''); }}>{exchanges.map((exchange) => <option value={exchange.id} key={exchange.id}>{exchange.name}</option>)}</select></label>
       <div className="invite-code"><strong>{code}</strong><button type="button" className="button button-secondary button-small" onClick={copy}><Copy size={16} /> Copy code</button></div>
-      <p className="field-hint" role="status">{feedback || 'This preview code identifies the event in your current session.'}</p>
+      <p className="field-hint" role="status">{feedback || (connected ? 'Joining saved events by invite code is coming later.' : 'This preview code identifies the event in your current session.')}</p>
     </div>
   );
 }

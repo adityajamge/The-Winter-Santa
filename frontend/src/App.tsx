@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, CircleCheck, Gift, Heart, House, Leaf, LogOut, Menu, MessageSquare, Plus, QrCode, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Invite, JoinEvent, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
+import { loadEvents, saveEvent } from './dashboard/events-api';
 import { demoInvite, eventArtwork, formatDrawDate, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
 
 const titles = {
@@ -53,7 +55,11 @@ function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
 }
 
 export default function App({ email, onSignOut }: { email?: string; onSignOut?: () => void }) {
-  const [events, setEvents] = useState(initialEvents);
+  const signedIn = Boolean(onSignOut);
+  const [events, setEvents] = useState<Exchange[]>(() => signedIn ? [] : initialEvents);
+  const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>(signedIn ? 'loading' : 'ready');
+  const [eventsRefresh, setEventsRefresh] = useState(0);
+  const [joinedPreview, setJoinedPreview] = useState<Exchange>();
   const [wishlist, setWishlist] = useState(initialWishlist);
   const [messages, setMessages] = useState(initialMessages);
   const [unread, setUnread] = useState(initialMessages.length);
@@ -79,10 +85,31 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (!signedIn) return;
+    const request = new AbortController();
+    loadEvents(request.signal).then((saved) => {
+      if (request.signal.aborted) return;
+      const loadedIds = new Set(saved.map((exchange) => exchange.id));
+      // Keep completed saves that the DynamoDB index has not returned yet.
+      setEvents((current) => [...current.filter((exchange) => !loadedIds.has(exchange.id)), ...saved]);
+      setEventsStatus('ready');
+    }).catch(() => {
+      if (!request.signal.aborted) setEventsStatus('error');
+    });
+    return () => request.abort();
+  }, [eventsRefresh, signedIn]);
+
+  function refreshEvents() {
+    setEventsStatus('loading');
+    setEventsRefresh((current) => current + 1);
+  }
+
   function openPanel(view: PanelView, id?: string) {
     setMenuOpen(false);
     if (view === 'notifications') setNotificationUnread(false);
     if (view === 'messages') setUnread(0);
+    if (view === 'events' && signedIn && eventsStatus !== 'loading') refreshEvents();
     setPanel({ view, id });
   }
 
@@ -91,29 +118,41 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     menuButton.current?.focus();
   }
 
-  function createEvent(fields: Pick<Exchange, 'name' | 'budget' | 'drawDate'>) {
-    const id = crypto.randomUUID();
-    setEvents((current) => [{
-      ...fields, id, participants: 1, status: 'scheduled', exclusions: 0,
-      image: eventArtwork[current.length % eventArtwork.length], code: id.slice(0, 6).toUpperCase(),
-    }, ...current]);
-    openPanel('event', id);
-    setNotice('Event created for this session.');
+  async function createEvent({ requestId, ...fields }: CreateExchangeRequest) {
+    const exchange: Exchange = signedIn ? await saveEvent({ requestId, ...fields }) : {
+      ...fields, id: requestId, participants: 1, status: 'scheduled', exclusions: 0,
+      image: eventArtwork[events.length % eventArtwork.length], code: requestId.slice(0, 6).toUpperCase(),
+    };
+    setEvents((current) => [exchange, ...current.filter((item) => item.id !== exchange.id)]);
+    setPanel((current) => current === panel ? { view: 'event', id: exchange.id } : current);
+    setNotice(signedIn ? 'Event saved to My Events.' : 'Event created for this session.');
   }
 
   function joinEvent(code: string) {
-    if (events.some((exchange) => exchange.code === code)) return 'You’re already part of this exchange.';
+    if (joinedPreview?.code === code || events.some((exchange) => exchange.code === code)) return 'You’re already part of this exchange.';
     if (code !== demoInvite.code) return 'This invite code is unavailable. Try the demo code below.';
 
-    setEvents((current) => [{ ...demoInvite, participants: demoInvite.participants + 1 }, ...current]);
+    const exchange = { ...demoInvite, participants: demoInvite.participants + 1 };
+    if (signedIn) setJoinedPreview(exchange);
+    else setEvents((current) => [exchange, ...current]);
     openPanel('event', demoInvite.id);
     setNotice('You joined the demo exchange.');
   }
 
-  const selectedEvent = events.find((event) => event.id === panel?.id);
+  const selectedEvent = events.find((event) => event.id === panel?.id) ?? (joinedPreview?.id === panel?.id ? joinedPreview : undefined);
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
   const profileName = onSignOut ? email || 'Your account' : 'Aditya Jamge';
   const profileInitials = onSignOut ? email?.slice(0, 2).toUpperCase() || 'WS' : 'AJ';
+  const eventsFeedback = eventsStatus === 'loading' ? (
+    <p className="events-feedback" role="status">Loading your events…</p>
+  ) : eventsStatus === 'error' ? (
+    <div className="events-feedback">
+      <p role="alert">Could not load your events.</p>
+      <button type="button" className="text-button" onClick={refreshEvents}>Try again</button>
+    </div>
+  ) : events.length === 0 ? (
+    <p className="events-feedback">Create an event to get started.</p>
+  ) : null;
   const stats = [
     { label: 'Total Events', icon: Gift, value: events.length },
     { label: 'Friends Involved', icon: UserRoundPlus, value: events.reduce((count, event) => count + event.participants, 0) },
@@ -194,7 +233,8 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
               <h2 id="events-heading"><CalendarDays aria-hidden="true" /> Your Events</h2>
               <button type="button" className="text-button" onClick={() => openPanel('events')}>View All <ArrowRight size={18} /></button>
             </header>
-            <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>
+            {eventsFeedback}
+            {events.length > 0 && <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>}
           </section>
 
           <section className="dashboard-section" aria-labelledby="actions-heading">
@@ -210,13 +250,13 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
         <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
           {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
           {panel.view === 'join' && <JoinEvent onJoin={joinEvent} />}
-          {panel.view === 'events' && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}
+          {panel.view === 'events' && <>{eventsFeedback}{events.length > 0 && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}</>}
           {panel.view === 'event' && selectedEvent && <EventDetails exchange={selectedEvent} delivery={delivery[selectedEvent.id] ?? 'Preparing'} onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))} onInvite={() => openPanel('invite', selectedEvent.id)} />}
           {panel.view === 'wishlist' && <Wishlist items={wishlist} onAdd={(item) => setWishlist((current) => [item, ...current])} onRemove={(id) => setWishlist((current) => current.filter((item) => item.id !== id))} />}
-          {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0].budget} />}
+          {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications />}
-          {panel.view === 'invite' && <Invite exchanges={events} initialId={panel.id} />}
+          {panel.view === 'invite' && <Invite exchanges={joinedPreview ? [...events, joinedPreview] : events} initialId={panel.id} connected={signedIn} />}
           {panel.view === 'profile' && (
             <div className="profile-panel">
               <span className="avatar" aria-hidden="true">{profileInitials}</span>

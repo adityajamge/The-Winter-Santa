@@ -332,6 +332,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .text-button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .section-heading .text-button { white-space: nowrap; padding-inline: 4px; }
 .events-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1vw, 19px); }
+.events-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; color: var(--muted); }
 .event-card {
   position: relative;
   isolation: isolate;

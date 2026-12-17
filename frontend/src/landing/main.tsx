@@ -132,7 +132,7 @@ function LandingPage() {
               <a className="landing-button landing-button-primary" href="/dashboard">Open the dashboard <ArrowRight size={20} /></a>
               <a className="landing-button landing-button-outline" href="#how-it-works">How it works</a>
             </div>
-            <p className="landing-preview-note">Explore the dashboard with sample exchanges.</p>
+            <p className="landing-preview-note">Sign in to create and manage your gift exchanges.</p>
           </div>
         </section>
 
