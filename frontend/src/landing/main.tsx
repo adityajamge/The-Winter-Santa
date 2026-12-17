@@ -1,8 +1,12 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Heart, MessageSquare, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react';
 import santaCap from '../assets/santa-cap.png';
 import wrappedGift from '../assets/concierge-gift.jpg';
+import mountains from '../assets/landing-depth-mountains.jpg';
+import chalet from '../assets/landing-depth-chalet.webp';
+import fir from '../assets/landing-depth-fir.webp';
+import berries from '../assets/landing-depth-berries.webp';
 import './landing.css';
 
 const steps = [
@@ -12,6 +16,62 @@ const steps = [
 ];
 
 function LandingPage() {
+  const hero = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const scene = hero.current;
+    if (!scene) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    let pointer: PointerEvent | undefined;
+    let frame = 0;
+
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+    const scheduleMotion = () => {
+      if (frame || reducedMotion.matches) return;
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const { left, top, bottom, width, height } = scene.getBoundingClientRect();
+        if (bottom <= 0 || !width || !height) return;
+
+        const x = pointer && finePointer.matches ? clamp(2 * (pointer.clientX - left) / width - 1, -1, 1) : 0;
+        const y = pointer && finePointer.matches ? clamp(2 * (pointer.clientY - top) / height - 1, -1, 1) : 0;
+        scene.style.setProperty('--scene-x', x.toFixed(3));
+        scene.style.setProperty('--scene-y', y.toFixed(3));
+        scene.style.setProperty('--scene-scroll', clamp(-top / height, 0, 1).toFixed(3));
+      });
+    };
+
+    const movePointer = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      pointer = event;
+      scheduleMotion();
+    };
+    const leaveScene = () => {
+      pointer = undefined;
+      scheduleMotion();
+    };
+
+    scene.addEventListener('pointermove', movePointer, { passive: true });
+    scene.addEventListener('pointerleave', leaveScene);
+    window.addEventListener('scroll', scheduleMotion, { passive: true });
+    window.addEventListener('resize', scheduleMotion);
+    reducedMotion.addEventListener('change', scheduleMotion);
+    scheduleMotion();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      scene.removeEventListener('pointermove', movePointer);
+      scene.removeEventListener('pointerleave', leaveScene);
+      window.removeEventListener('scroll', scheduleMotion);
+      window.removeEventListener('resize', scheduleMotion);
+      reducedMotion.removeEventListener('change', scheduleMotion);
+    };
+  }, []);
+
   return (
     <>
       <a className="landing-skip" href="#main-content">Skip to content</a>
@@ -29,7 +89,13 @@ function LandingPage() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        <section className="landing-hero" aria-labelledby="landing-title">
+        <section className="landing-hero" ref={hero} aria-labelledby="landing-title">
+          <div className="winter-scene" aria-hidden="true">
+            <img className="winter-layer winter-mountains" src={mountains} alt="" width="1920" height="640" decoding="async" />
+            <img className="winter-layer winter-chalet" src={chalet} alt="" width="1100" height="733" fetchPriority="high" />
+            <img className="winter-layer winter-fir" src={fir} alt="" width="500" height="750" decoding="async" />
+            <img className="winter-layer winter-berries" src={berries} alt="" width="650" height="217" decoding="async" />
+          </div>
           <div className="landing-container landing-intro">
             <h1 id="landing-title">Secret Santa,<span>sorted.</span></h1>
             <p>Bring friends in different cities together for a gift exchange. Set a budget, share private wishlists, and keep the draw a surprise.</p>

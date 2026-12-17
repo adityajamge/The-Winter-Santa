@@ -44,10 +44,47 @@ h1, h2, h3, p { margin: 0; }
   display: grid;
   align-items: center;
   min-height: clamp(515px, 74svh, 720px);
-  background-image: linear-gradient(180deg, #f4f6fbbb, transparent 23%, transparent 77%, #f4f6fb), linear-gradient(90deg, #f0f4fcf2 2%, #eff3fcc7 32%, #e9f0fc44 57%, transparent 76%), url('../assets/winter-hero.jpg');
-  background-position: center, center, right center;
-  background-size: cover;
+  position: relative;
+  isolation: isolate;
 }
+
+.winter-scene { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; background: #e5eefb; }
+.winter-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #f4f6fb81, transparent 23%, transparent 77%, #f4f6fb), linear-gradient(90deg, #f1f5fcde 2%, #f0f4fcb5 30%, #eef3fc3b 50%, transparent 72%);
+}
+.winter-layer { position: absolute; display: block; height: auto; transition: transform .22s ease-out; }
+.winter-mountains {
+  top: -48px;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 72px);
+  object-fit: cover;
+  object-position: right 58%;
+  transform: translate3d(calc(var(--scene-x, 0) * -8px), calc(var(--scene-y, 0) * -5px + var(--scene-scroll, 0) * 42px), 0);
+}
+.winter-chalet {
+  right: clamp(24px, 6vw, 110px);
+  bottom: 1%;
+  width: clamp(470px, 58vw, 970px);
+  filter: drop-shadow(0 15px 19px #2b446b26);
+  transform: translate3d(calc(var(--scene-x, 0) * -20px), calc(var(--scene-y, 0) * -11px + var(--scene-scroll, 0) * 21px), 0);
+}
+.winter-fir {
+  right: max(-105px, -5vw);
+  bottom: -12%;
+  width: clamp(165px, 26vw, 425px);
+  transform: translate3d(calc(var(--scene-x, 0) * -34px), calc(var(--scene-y, 0) * -19px - var(--scene-scroll, 0) * 16px), 0);
+}
+.winter-berries {
+  left: 24%;
+  top: -7%;
+  width: clamp(225px, 33vw, 500px);
+  transform: translate3d(calc(var(--scene-x, 0) * -30px), calc(var(--scene-y, 0) * -16px - var(--scene-scroll, 0) * 14px), 0);
+}
+
 .landing-intro { padding-block: clamp(117px, 15svh, 153px) clamp(58px, 8svh, 84px); }
 .landing-intro h1 { font: 740 clamp(57px, 7.15vw, 111px)/.995 var(--landing-serif); letter-spacing: -.075em; }
 .landing-intro h1 span { display: block; color: var(--landing-berry); }
@@ -59,8 +96,8 @@ h1, h2, h3, p { margin: 0; }
 .landing-steps > h2, .landing-gift-copy > h2 { font: 720 clamp(30px, 3.6vw, 48px)/1.12 var(--landing-serif); letter-spacing: -.055em; }
 .landing-steps > h2 { text-align: center; margin-bottom: 24px; }
 .landing-steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(13px, 1.7vw, 24px); }
-.landing-step { padding: clamp(17px, 2.5vw, 31px); border-radius: 22px; border: 1px solid #fff; background: linear-gradient(145deg, #fff, #f7f9fe); box-shadow: 0 8px 23px #263f6d12, inset 0 0 0 1px #e2e8f36b; }
-.landing-step-icon { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #f6e8eb; color: var(--landing-berry); }
+.landing-step { padding: clamp(17px, 2.5vw, 31px); border-radius: 22px; border: 1px solid #fff; background: linear-gradient(145deg, #fff, #f4f7fe); box-shadow: 0 17px 30px -12px #29457842, inset 0 -3px 0 #e1e8f38c; }
+.landing-step-icon { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(145deg, #fff2f3, #f1dfe5); color: var(--landing-berry); box-shadow: 0 3px 7px #75304a1c, inset 0 1px 0 #fff; }
 .landing-step h3 { margin: 14px 0 7px; font: 700 clamp(19px, 2vw, 24px)/1.18 var(--landing-serif); letter-spacing: -.035em; }
 .landing-step p, .landing-gift-copy li { color: var(--landing-text); font-size: clamp(14px, 1.22vw, 16px); line-height: 1.55; }
 
@@ -79,11 +116,12 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 740px) {
   .landing-header-inner { min-height: 70px; }
   .landing-brand img { width: 44px; height: 35px; }
-  .landing-hero {
-    min-height: 500px;
-    background-image: linear-gradient(180deg, #f4f6fb54, transparent 28%, transparent 72%, #f4f6fb), linear-gradient(90deg, #eef4fbe8, #edf3faa3 59%, #e8f0fa26 100%), url('../assets/winter-hero.jpg');
-    background-position: center, center, 68% center;
-  }
+  .landing-hero { min-height: 500px; }
+  .winter-scene::after { background: linear-gradient(180deg, #f4f6fb9c, transparent 24%, transparent 69%, #f4f6fb), linear-gradient(90deg, #f0f4fbf0, #eff4fbb8 65%, #eef3fb26); }
+  .winter-mountains { object-position: 65% center; }
+  .winter-chalet { right: -11%; bottom: 3%; width: clamp(365px, 81vw, 625px); }
+  .winter-fir { right: -15%; bottom: -5%; width: clamp(122px, 30vw, 210px); }
+  .winter-berries { top: 5%; left: auto; right: -6%; width: clamp(138px, 36vw, 245px); }
   .landing-intro { padding-block: 120px 67px; }
   .landing-steps-grid { grid-template-columns: 1fr; }
   .landing-step { padding: 19px; }
@@ -103,4 +141,5 @@ h1, h2, h3, p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .landing-button { transition: none; }
+  .winter-layer { transform: none; transition: none; }
 }
