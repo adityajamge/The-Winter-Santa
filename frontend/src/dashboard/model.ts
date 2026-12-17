@@ -16,24 +16,6 @@ export const initialEvents: Exchange[] = [
   { id: 'college', name: 'College Crew Santa', participants: 0, budget: 750, drawDate: '2026-12-12', status: 'completed', registrationState: 'closed', image: snowman, isOrganizer: false, exclusions: 1, recipient: 'Meera S.' },
 ];
 
-export const wishlistKinds = ['Wish', 'Already own', 'Avoid'] as const;
-export type WishlistItem = { id: string; name: string; kind: typeof wishlistKinds[number] };
-
-export const initialWishlist: WishlistItem[] = [
-  { id: '1', name: 'Dark chocolate', kind: 'Wish' },
-  { id: '2', name: 'A good mystery novel', kind: 'Wish' },
-  { id: '3', name: 'Forest-green stationery', kind: 'Wish' },
-  { id: '4', name: 'A pocket sketchbook', kind: 'Wish' },
-  { id: '5', name: 'Loose-leaf chai', kind: 'Wish' },
-  { id: '6', name: 'A small desk plant', kind: 'Wish' },
-  { id: '7', name: 'Warm wool socks', kind: 'Wish' },
-  { id: '8', name: 'An enamel pin', kind: 'Wish' },
-  { id: '9', name: 'Travel mug', kind: 'Already own' },
-  { id: '10', name: 'Phone stand', kind: 'Already own' },
-  { id: '11', name: 'Strong fragrances', kind: 'Avoid' },
-  { id: '12', name: 'Milk chocolate', kind: 'Avoid' },
-];
-
 export const giftIdeas = [
   { name: 'Cricket ball keyring', category: 'Cricket', price: 199, detail: 'A small keepsake for someone who never misses a match.' },
   { name: 'Braided charging cable', category: 'Tech', price: 299, detail: 'Pick a connector that matches their everyday device.' },
@@ -48,7 +30,7 @@ export type ChatMessage = { id: string; text: string; sender: 'santa' | 'you' };
 
 export const initialMessages: ChatMessage[] = [
   { id: '1', sender: 'santa', text: 'Hi! Your Secret Santa here. Is there a colour you reach for most often?' },
-  { id: '2', sender: 'santa', text: 'I saw your wishlist too. Would a mystery or a cozy read be more your style?' },
+  { id: '2', sender: 'santa', text: 'Would a mystery or a cozy read be more your style?' },
 ];
 
 export const deliveryStages = ['Preparing', 'Purchased', 'Wrapped', 'Dispatched', 'Delivered'] as const;

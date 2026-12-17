@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type SavedExchange } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 
 export class EventsApiError extends Error {
@@ -57,7 +57,26 @@ export async function loadEvent(id: string, signal: AbortSignal): Promise<Exchan
 
 export async function loadParticipants(id: string, signal: AbortSignal): Promise<ParticipantRoster> {
   const { roster } = await requestEvents<{ roster: ParticipantRoster }>(`${eventsPath}/${encodeURIComponent(id)}/participants`, { signal });
-  return roster;
+  return { ...roster, readyCount: roster.readyCount ?? 0, pendingCount: roster.pendingCount ?? roster.count };
+}
+
+export async function loadWishlist(id: string, signal: AbortSignal): Promise<WishlistView> {
+  const { wishlist } = await requestEvents<{ wishlist: WishlistView }>(`${eventsPath}/${encodeURIComponent(id)}/wishlist`, { signal });
+  return wishlist;
+}
+
+export async function saveWishlist(id: string, revision: string | null, draft: WishlistDraft): Promise<WishlistView> {
+  const { wishlist } = await requestEvents<{ wishlist: WishlistView }>(`${eventsPath}/${encodeURIComponent(id)}/wishlist`, {
+    method: 'PUT', body: JSON.stringify({ revision, ...draft }),
+  });
+  return wishlist;
+}
+
+export async function setWishlistReadiness(id: string, revision: string | null, ready: boolean): Promise<WishlistView> {
+  const { wishlist } = await requestEvents<{ wishlist: WishlistView }>(`${eventsPath}/${encodeURIComponent(id)}/readiness`, {
+    method: 'PUT', body: JSON.stringify({ revision, ready }),
+  });
+  return wishlist;
 }
 
 export async function updateLifecycle(id: string, action: LifecycleAction): Promise<Exchange> {

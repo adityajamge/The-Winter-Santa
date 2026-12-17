@@ -3,6 +3,7 @@ import { CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client
 import { paginateQuery } from '@aws-sdk/lib-dynamodb';
 import { membersByEventIndex, type Participant, type ParticipantRoster } from './exchanges-contract.ts';
 import { db, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
+import { readWishlistReadiness } from './wishlists.ts';
 
 const cognito = new CognitoIdentityProviderClient({});
 type Failure = { status: 403 | 404 | 409; message: string };
@@ -47,9 +48,11 @@ export async function listParticipants(userId: string, eventId: string): Promise
     memberships.set(current.id, current);
   }
 
+  const [ownerName, ownerReady] = await Promise.all([
+    participantName(record.eventOwnerId, 'organizer'), readWishlistReadiness(record, record.eventOwnerId),
+  ]);
   const owner: Participant = {
-    id: record.eventOwnerId, name: await participantName(record.eventOwnerId, 'organizer'),
-    role: 'organizer', isYou: isOrganizer, joinedAt: record.createdAt,
+    id: record.eventOwnerId, name: ownerName, role: 'organizer', isYou: isOrganizer, joinedAt: record.createdAt, ready: ownerReady,
   };
   const participants = [owner];
   const removed: Participant[] = [];
@@ -62,15 +65,18 @@ export async function listParticipants(userId: string, eventId: string): Promise
     const entries = await Promise.all(visible.slice(offset, offset + batchSize).map(async (member) => {
       const id = member.id.split('#')[1];
       const isYou = userId === id;
+      const isRemoved = membershipState(member) === 'removed';
+      const [name, ready] = await Promise.all([participantName(id, 'participant'), !isRemoved && readWishlistReadiness(record, id, member)]);
       const participant: Participant = {
-        id, name: await participantName(id, 'participant'), role: 'participant', isYou, joinedAt: member.createdAt,
+        id, name, role: 'participant', isYou, joinedAt: member.createdAt, ready,
         version: isOrganizer || isYou ? membershipVersion(member) : undefined,
       };
-      return { participant, removed: membershipState(member) === 'removed' };
+      return { participant, removed: isRemoved };
     }));
     for (const entry of entries) (entry.removed ? removed : participants).push(entry.participant);
   }
-  return { count: record.exchange.participants, canManageMembership, participants, removed };
+  const readyCount = participants.filter(({ ready }) => ready).length;
+  return { count: record.exchange.participants, readyCount, pendingCount: Math.max(0, record.exchange.participants - readyCount), canManageMembership, participants, removed };
 }
 
 export type MembershipAction = 'remove' | 'leave' | 'approve';

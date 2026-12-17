@@ -4,12 +4,13 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
 import { isLifecycleAction, updateLifecycle } from './lifecycle.ts';
 import { changeMembership, listParticipants, type MembershipAction } from './participants.ts';
+import { changeWishlist, getWishlist, parseWishlistDraft } from './wishlists.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -34,6 +35,7 @@ const privateRoutes = new Set([
   `POST ${invitationJoinPath}`,
   `GET ${eventParticipantsPath}`, ...membershipRoutes.keys(),
   `POST ${eventLifecyclePath}`,
+  `GET ${eventWishlistPath}`, `PUT ${eventWishlistPath}`, `PUT ${eventReadinessPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -103,6 +105,30 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     if (routeKey === `GET ${eventParticipantsPath}`) {
       const roster = await listParticipants(userId, eventId);
       return 'status' in roster ? json(roster.status, { message: roster.message }) : json(200, { roster });
+    }
+
+    if (routeKey === `GET ${eventWishlistPath}`) {
+      const wishlist = await getWishlist(userId, eventId);
+      return 'statusCode' in wishlist ? json(wishlist.statusCode, { message: wishlist.message }) : json(200, { wishlist });
+    }
+
+    if (routeKey === `PUT ${eventWishlistPath}` || routeKey === `PUT ${eventReadinessPath}`) {
+      const body = parseBody(event);
+      const revision = body?.revision;
+      if (!body || (revision !== null && (typeof revision !== 'string' || !uuidPattern.test(revision)))) {
+        return json(400, { message: 'A valid wishlist revision is required.' });
+      }
+      let change;
+      if (routeKey === `PUT ${eventReadinessPath}`) {
+        if (typeof body.ready !== 'boolean') return json(400, { message: 'Choose whether you are ready.' });
+        change = { ready: body.ready };
+      } else {
+        const draft = parseWishlistDraft(body);
+        if (!draft) return json(400, { message: 'Check the wishlist fields, estimated prices and product links.' });
+        change = { draft };
+      }
+      const wishlist = await changeWishlist(userId, eventId, revision, change);
+      return 'statusCode' in wishlist ? json(wishlist.statusCode, { message: wishlist.message }) : json(200, { wishlist });
     }
 
     const action = membershipRoutes.get(routeKey);

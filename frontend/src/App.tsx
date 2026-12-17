@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, LogOut, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
-import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
+import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel } from './dashboard/Panels';
 import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
+import { Wishlist } from './dashboard/Wishlist';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
-import { eventArtwork, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
+import { eventArtwork, giftIdeas, initialEvents, initialMessages, type DeliveryStage, type Exchange } from './dashboard/model';
 
 const titles = {
   create: 'Create Event', events: 'My Events', wishlist: 'My Wishlist',
@@ -56,7 +57,6 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const [events, setEvents] = useState<Exchange[]>(() => signedIn ? [] : initialEvents);
   const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>(signedIn ? 'loading' : 'ready');
   const [eventsRefresh, setEventsRefresh] = useState(0);
-  const [wishlist, setWishlist] = useState(initialWishlist);
   const [messages, setMessages] = useState(initialMessages);
   const [unread, setUnread] = useState(initialMessages.length);
   const [notificationUnread, setNotificationUnread] = useState(true);
@@ -134,7 +134,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     setMenuOpen(false);
     if (view === 'notifications') setNotificationUnread(false);
     if (view === 'messages') setUnread(0);
-    if (signedIn && eventsStatus !== 'loading' && (view === 'events' || view === 'event' || view === 'invite')) refreshEvents();
+    if (signedIn && eventsStatus !== 'loading' && (view === 'events' || view === 'event' || view === 'invite' || view === 'wishlist')) refreshEvents();
     setPanel({ view, id });
   }
 
@@ -192,7 +192,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const stats = [
     { label: 'Total Events', icon: Gift, value: events.length },
     { label: 'Friends Involved', icon: UserRoundPlus, value: events.reduce((count, event) => count + event.participants, 0) },
-    { label: 'Wishlist Items', icon: Heart, value: wishlist.length },
+    { label: 'Scheduled Events', icon: CalendarDays, value: scheduledEvents.length },
     { label: 'AI Suggestions', icon: Sparkle, value: giftIdeas.length },
   ];
 
@@ -294,9 +294,10 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
               delivery={delivery[selectedEvent.id] ?? 'Preparing'}
               onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))}
               onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined}
+              onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined}
             />
           )}
-          {panel.view === 'wishlist' && <Wishlist items={wishlist} onAdd={(item) => setWishlist((current) => [item, ...current])} onRemove={(id) => setWishlist((current) => current.filter((item) => item.id !== id))} />}
+          {panel.view === 'wishlist' && <Wishlist events={signedIn ? events : []} initialId={panel.id} onViewEvent={(id) => openPanel('event', id)} />}
           {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}

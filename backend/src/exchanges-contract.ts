@@ -2,6 +2,8 @@ export const eventsApiName = 'winterSanta';
 export const eventsPath = '/api/events';
 export const eventDetailsPath = `${eventsPath}/{eventId}`;
 export const eventLifecyclePath = `${eventDetailsPath}/lifecycle`;
+export const eventWishlistPath = `${eventDetailsPath}/wishlist`;
+export const eventReadinessPath = `${eventDetailsPath}/readiness`;
 export const eventInvitationPath = `${eventDetailsPath}/invitation`;
 export const eventParticipantsPath = `${eventDetailsPath}/participants`;
 export const eventParticipantPath = `${eventParticipantsPath}/{participantId}`;
@@ -40,15 +42,48 @@ export type Participant = {
   joinedAt: string;
   role: 'organizer' | 'participant';
   isYou: boolean;
+  ready: boolean;
   version?: string;
 };
 
 export type ParticipantRoster = {
   count: number;
+  readyCount: number;
+  pendingCount: number;
   canManageMembership: boolean;
   participants: Participant[];
   removed: Participant[];
 };
+
+export const wishlistPreferenceLevels = ['high', 'medium', 'low'] as const;
+export const wishlistLimits = { items: 40, name: 120, description: 500, note: 1000, url: 2048, price: 1_000_000 };
+
+export type WishlistItem = {
+  id: string;
+  name: string;
+  description: string;
+  estimatedPrice: number;
+  productUrl?: string;
+  preference: typeof wishlistPreferenceLevels[number];
+};
+
+export type WishlistDraft = {
+  items: WishlistItem[];
+  preferences: string;
+  interests: string;
+  avoid: string;
+};
+
+export type WishlistView = WishlistDraft & {
+  budget: number;
+  canEdit: boolean;
+  ready: boolean;
+  revision: string | null;
+};
+
+export function hasWishlistContent({ items, preferences, interests, avoid }: WishlistDraft): boolean {
+  return Boolean(items.length || preferences || interests || avoid);
+}
 
 export type Invitation = { token: string; expiresAt: string };
 export type InvitationPreview = ExchangeInput & Pick<Invitation, 'expiresAt'> & {

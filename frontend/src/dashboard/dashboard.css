@@ -19,11 +19,11 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
 h1, h2, h3, p, dl, dd { margin: 0; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex="0"]:focus-visible {
   outline: 3px solid #4777b1;
   outline-offset: 3px;
 }
@@ -404,7 +404,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .icon-button:hover { background: #e0e8f7; }
 .panel-stack, .panel-form { display: grid; gap: 15px; }
 .panel-form label, .panel-label { display: grid; gap: 7px; color: #243754; font-size: 14px; font-weight: 730; min-width: 0; }
-.dashboard-dialog input, .dashboard-dialog select {
+.dashboard-dialog input, .dashboard-dialog select, .dashboard-dialog textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -416,6 +416,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 15px;
   font-weight: 530;
 }
+.dashboard-dialog textarea { resize: vertical; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .panel-note { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 10px; background: #edf2fc; font-size: 14px; line-height: 1.5; color: #2d466c; }
 .panel-note svg { flex-shrink: 0; margin-top: 2px; }
@@ -442,13 +443,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .list-link img { border-radius: 8px; object-fit: cover; }
 .list-link > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list-link small, .gift-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
-.compact-form { grid-template-columns: minmax(0, 1fr) 114px auto; gap: 8px; align-items: end; }
-.compact-form .button, .chat-form .button { min-height: 44px; padding: 8px 13px; }
-.wishlist-list { max-height: 310px; overflow: auto; }
-.wishlist-list li, .gift-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
-.wishlist-list li > span, .gift-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.wishlist-list li > small { padding: 4px 8px; border-radius: 8px; background: #edf2fb; color: #344767; white-space: nowrap; }
-.wishlist-list .icon-button { min-width: 35px; min-height: 35px; }
+.chat-form .button { min-height: 44px; padding: 8px 13px; }
+.gift-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.gift-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wishlist-items li { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 14px; padding: 9px 0; flex-wrap: wrap; }
+.wishlist-items li > div:first-child { flex: 1 1 170px; min-width: 0; overflow-wrap: anywhere; }
+.wishlist-items li p, .wishlist-notes dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wishlist-notes { display: grid; gap: 8px; }
+.wishlist-notes dt { font-weight: 700; }
+.panel-section .wishlist-warning { color: var(--berry); font-weight: 650; }
 .gift-list li > strong { color: var(--berry); white-space: nowrap; }
 .chat-log { display: grid; gap: 10px; max-height: 230px; overflow: auto; padding: 3px; }
 .chat-message { max-width: 90%; justify-self: start; padding: 9px 12px; color: #233959; background: #edf2fb; border-radius: 12px 12px 12px 3px; overflow-wrap: anywhere; }
@@ -547,8 +550,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .quick-action { min-height: 72px; border-radius: 15px; }
   .quick-action > svg { width: 23px; height: 23px; }
   .quick-action:last-child { grid-column: 1 / -1; }
-  .compact-form { grid-template-columns: minmax(0, 1fr) auto; }
-  .compact-form label:first-child { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

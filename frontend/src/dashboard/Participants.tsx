@@ -61,11 +61,12 @@ export function Participants({ event, onChange, onLeave }: { event: Exchange; on
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {roster && !loadError && (
         <>
+          <p>{roster.readyCount} ready · {roster.pendingCount} pending</p>
           <ul className="panel-list gift-list" aria-label="Event roster">
             {roster.participants.map((participant) => (
               <li key={participant.id}>
                 <span><strong>{participant.name}{participant.isYou ? ' (you)' : ''}</strong>
-                  <small>{participant.role === 'organizer' ? 'Organizer' : 'Participant'} · Joined {joinedDate.format(new Date(participant.joinedAt))}</small></span>
+                  <small>{participant.role === 'organizer' ? 'Organizer' : 'Participant'} · Joined {joinedDate.format(new Date(participant.joinedAt))} · {participant.ready ? 'Ready' : 'Pending'}</small></span>
                 {event.isOrganizer && participant.role === 'participant' && canManage && (
                   <button type="button" className="text-button" onClick={() => void manage(participant, 'remove')} disabled={busy} aria-label={`Remove ${participant.name}`}>Remove</button>
                 )}

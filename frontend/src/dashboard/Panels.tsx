@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
-import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, wishlistKinds, type ChatMessage, type DeliveryStage, type Exchange, type WishlistItem } from './model';
+import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, type ChatMessage, type DeliveryStage, type Exchange } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -76,7 +76,7 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
   );
 }
 
-export function EventDetails({ exchange, delivery, onDelivery, onInvite, participants, lifecycle }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; participants?: ReactNode; lifecycle?: ReactNode }) {
+export function EventDetails({ exchange, delivery, onDelivery, onInvite, onWishlist, participants, lifecycle }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; onWishlist?: () => void; participants?: ReactNode; lifecycle?: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
 
   return (
@@ -88,7 +88,10 @@ export function EventDetails({ exchange, delivery, onDelivery, onInvite, partici
         <div><dt>Draw date</dt><dd>{formatDrawDate(exchange.drawDate)}</dd></div>
       </dl>
       {lifecycle}
-      {onInvite && <button type="button" className="button button-secondary panel-submit" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
+      {(onInvite || onWishlist) && <div className="invite-actions">
+        {onInvite && <button type="button" className="button button-secondary" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
+        {onWishlist && <button type="button" className="button button-secondary" onClick={onWishlist}><Heart size={18} /> My Wishlist</button>}
+      </div>}
       {participants}
       {!lifecycle && <section className="panel-section">
         <h3><LockKeyhole size={18} /> Private draw</h3>
@@ -124,36 +127,6 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
         </li>
       ))}
     </ul>
-  );
-}
-
-export function Wishlist({ items, onAdd, onRemove }: { items: WishlistItem[]; onAdd: (item: WishlistItem) => void; onRemove: (id: string) => void }) {
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const name = String(fields.get('name')).trim();
-    const kind = wishlistKinds.find((choice) => choice === fields.get('kind')) ?? 'Wish';
-    if (name) {
-      onAdd({ id: crypto.randomUUID(), name, kind });
-      form.reset();
-    }
-  }
-
-  return (
-    <div className="panel-stack">
-      <p className="panel-note"><Heart size={17} /> Give your Santa a few hints about what you’d love or prefer to skip.</p>
-      <form className="panel-form compact-form" onSubmit={submit}>
-        <label>Wishlist item<input name="name" placeholder="e.g. A cozy mystery novel" maxLength={100} pattern=".*\S.*" required /></label>
-        <label>Type<select name="kind">{wishlistKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
-        <button className="button button-primary" type="submit"><Plus size={18} /> Add</button>
-      </form>
-      {items.length ? (
-        <ul className="panel-list wishlist-list">
-          {items.map((item) => <li key={item.id}><span>{item.name}</span><small>{item.kind}</small><button type="button" className="icon-button" onClick={() => onRemove(item.id)} aria-label={`Remove ${item.name}`}><Trash2 size={16} /></button></li>)}
-        </ul>
-      ) : <p className="field-hint">Add an item to start your wishlist.</p>}
-    </div>
   );
 }
 

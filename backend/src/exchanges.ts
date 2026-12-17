@@ -39,7 +39,7 @@ export function membershipKey(userId: string, membershipId: string): string {
   return `MEMBER#${userId}#${membershipId}`;
 }
 
-export function memberEventId(record: ExchangeRecord): string {
+export function memberEventId(record: Pick<ExchangeRecord, 'id'>): string {
   return createHash('sha256').update(record.id).digest('base64url');
 }
 
