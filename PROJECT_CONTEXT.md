@@ -9,6 +9,10 @@
 
 At the end of the project, both working branches will be merged into `main`.
 
+## Keeping project context current
+
+Read this file at the start of each new chat before resuming project work. Update it whenever the project makes progress or an important decision is made. Record what changed, why decisions were made, what was verified, and what is still pending or blocked. Keep the relevant sections current and include the update on the working branch alongside the related changes.
+
 ## AWS services we are using
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
