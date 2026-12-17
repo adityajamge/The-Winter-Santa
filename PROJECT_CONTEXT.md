@@ -1,0 +1,119 @@
+# Project Context
+
+## Team members
+
+1. Aditya Jamge
+2. Piyush Patil
+
+## AWS services we are using
+
+1. AWS Amplify (Gen 2)
+2. Amazon Cognito
+3. Amazon API Gateway
+4. AWS Lambda
+5. Amazon DynamoDB
+
+## Our problem statement
+
+### Secret Santa, Sorted
+
+Run a Christmas gift exchange for friends in different cities. Set a budget, let people share a wishlist privately, and tell each person who they drew.
+
+**The hard part**
+
+Making a valid draw when some pairs are off-limits, then handling a late dropout without revealing the assignments.
+
+## Winter Hacks X AWS Builder Center
+
+Four days to build on AWS, from wherever you are in India. Make winter easier for someone or bring a little festive cheer. **The top 10 students get a fast-track interview at Amazon, and the eight best projects win prizes worth ₹10 lakh.**
+
+### How it works
+
+1. **Build.** Ship a project on AWS between December 17 and 20.
+2. **Get shortlisted.** The top 10 students from top projects go forward.
+3. **Interview.** Straight to Amazon, for a 6-month internship or a full-time role.
+
+### Prizes worth ₹10 lakh
+
+Eight winning teams, paid in AWS credits to keep building with.
+
+| Place | Prize |
+| --- | --- |
+| 1st | **$3,000** in AWS credits |
+| 2nd–8th | **$1,000 × 7** in AWS credits |
+
+### The brief
+
+#### Build for winter, run it on AWS
+
+Make a cold morning easier, help someone get home through the fog, or give friends a new way to celebrate Christmas together. Pick something people will want to use this season and build it with AWS.
+
+#### Build with AWS
+
+Use AWS open-source tools on your own machine, AWS cloud services, or a mix of both. Show where AWS fits and how your project works in your demo video.
+
+### Tools and services listed in the hackathon brief
+
+#### Open source
+
+Runs locally, no AWS account needed.
+
+- Strands Agents
+- PartyRock
+- SAM CLI
+- LocalStack
+- Finch
+- EKS Anywhere
+- Firecracker
+- Corretto
+- OpenSearch
+- Cedar
+
+#### AWS cloud services
+
+Live on AWS, with a link to share.
+
+- Lambda
+- API Gateway
+- EC2
+- Lightsail
+- Amplify
+- ECS · Fargate
+- S3
+- DynamoDB
+- RDS
+- Cognito
+- SageMaker AI
+
+### Schedule
+
+| Day | Milestone | Details |
+| --- | --- | --- |
+| Thu, Dec 17 | Starts at 8 AM | The clock starts at 8 AM IST. Form a team, pick an idea, make the repo. |
+| Fri, Dec 18 | Build | A full day of it, with the community on Discord when you get stuck. |
+| Sat, Dec 19 | Build | Get it working end to end, then start on the demo video. |
+| Sun, Dec 20 | Submit by midnight | The form closes at midnight IST. Submit the repo, write-up, and a demo video under three minutes. |
+
+### What judges look for
+
+Build a working project with AWS that makes winter easier for someone or gives people a new way to celebrate the season.
+
+#### Idea and impact
+
+Tell us who it's for and why they'd use it this season. **What does it help them do, or what makes it fun to play or share?**
+
+#### Built on AWS
+
+Build with AWS open-source tools, or deploy on AWS services. Start on the AWS Free Tier, which gives a new account up to $200 in credits. **Using an AWS open-source project or AWS services is mandatory to win a prize.**
+
+#### Design and usability
+
+It should be clear to pick up and easy to get around. **Would someone who isn't on your team know what to do with it?**
+
+#### The execution
+
+Show a feature that works end to end. One working feature matters more to the judges than polish or a long feature list.
+
+#### The demo video
+
+Record a demo under three minutes that shows what the project does, who it is for, and where AWS fits. The recording is the only demo the judges will see.
