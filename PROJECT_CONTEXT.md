@@ -2,8 +2,12 @@
 
 ## Team members
 
-1. Aditya Jamge
-2. Piyush Patil
+| Team member | Working branch |
+| --- | --- |
+| Aditya Jamge | `aditya-jamge` |
+| Piyush Patil | `piyush-patil` |
+
+At the end of the project, both working branches will be merged into `main`.
 
 ## AWS services we are using
 
