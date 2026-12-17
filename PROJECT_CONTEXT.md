@@ -35,7 +35,7 @@ Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` fro
 | Cognito email sign-up, sign-in, and sign-out | Implemented |
 | Registration profile details | Implemented on `piyush-patil`. Live Cognito verification is pending deployment. |
 | API Gateway health route | Implemented; public `GET /api/health` |
-| Create Event and My Events API | Implemented; authenticated `POST /api/events` and `GET /api/events` |
+| Create Event and My Events API | Implemented and verified locally with DynamoDB Local. Live AWS verification is pending. |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
 | GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
@@ -69,7 +69,9 @@ The `exchange` map contains `id` (string), `name` (string), `budget` (number), `
 
 Signed-in **Create Event** calls API Gateway, which invokes Lambda and writes the event to DynamoDB. **My Events** calls the API to list the current user's events. The API checks required fields, derives ownership from Cognito, and makes create requests safe to retry using a request ID.
 
-The app does not use a local DynamoDB database. With the ignored `amplify_outputs.json` file present, a local frontend uses the configured AWS Cognito and API Gateway endpoints, so event changes go to the AWS table. Without AWS configuration, the dashboard opens an in-memory sample preview.
+For regular local development, a frontend with the ignored `amplify_outputs.json` file uses the configured AWS Cognito and API Gateway endpoints, so event changes go to the AWS table. Without AWS configuration, the dashboard opens an in-memory sample preview.
+
+Local verification used the dashboard and application Lambda handler with DynamoDB Local and simulated Cognito and API Gateway responses. A new event was visible in My Events after reloading the page. Retrying after a simulated lost save response reused the request ID and produced one event. API checks also covered invalid input, unauthenticated requests, per-user listing, conflicting retries, and newest-first ordering. Live Cognito, API Gateway, and the deployed DynamoDB table remain to be verified in an AWS test environment.
 
 Wishlists, joining events, participant membership, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are not yet persisted. The earlier Amplify Gen 3 frontend preview is not part of the current setup.
 
