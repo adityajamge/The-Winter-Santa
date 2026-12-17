@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-- The React dashboard is at <http://127.0.0.1:5173>. Its event, wishlist, gift idea, and chat previews use sample data and keep edits in memory for the current page session.
+- The landing page is at <http://127.0.0.1:5173/> and the dashboard is at <http://127.0.0.1:5173/dashboard>. The dashboard previews use sample data and keep edits in memory for the current page session.
 - `GET /api/health` returns `{"status":"ok"}`. Check it [through the frontend proxy](http://127.0.0.1:5173/api/health) or [directly from Express](http://127.0.0.1:3001/api/health).
 - Set `API_PORT` in your shell before starting both apps to use a different backend port.
 

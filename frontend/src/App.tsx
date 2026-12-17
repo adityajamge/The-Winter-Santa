@@ -67,6 +67,10 @@ export function App() {
   const dashboardLink = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, []);
+
+  useEffect(() => {
     if (menuOpen) dashboardLink.current?.focus();
   }, [menuOpen]);
 
@@ -121,7 +125,7 @@ export function App() {
       <a className="skip-link" href="#dashboard">Skip to dashboard</a>
       {menuOpen && <button type="button" className="nav-backdrop" onClick={closeMenu} aria-label="Close navigation" />}
       <aside className={`sidebar${menuOpen ? ' sidebar-open' : ''}`} id="dashboard-sidebar">
-        <a href="#dashboard" className="sidebar-brand" onClick={() => setMenuOpen(false)}>
+        <a href="/" className="sidebar-brand" aria-label="The Winter Santa home">
           <img src={santaCap} alt="" width="94" height="70" />
           <span><small>The</small>Winter Santa</span>
         </a>

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -5,7 +6,16 @@ const host = '127.0.0.1';
 const apiPort = Number(process.env.API_PORT ?? '3001');
 
 export default defineConfig({
+  appType: 'mpa',
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      input: {
+        landing: resolve(import.meta.dirname, 'index.html'),
+        dashboard: resolve(import.meta.dirname, 'dashboard.html'),
+      },
+    },
+  },
   server: {
     host,
     port: 5173,

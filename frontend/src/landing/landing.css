@@ -1,0 +1,106 @@
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/lora';
+
+:root {
+  font-family: 'DM Sans Variable', 'Segoe UI', sans-serif;
+  color: #14233c;
+  background: #f4f6fb;
+  font-synthesis: none;
+  --landing-serif: 'Lora Variable', Georgia, serif;
+  --landing-berry: #7d1727;
+  --landing-text: #334865;
+  --landing-gutter: clamp(20px, 5.4vw, 88px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+a { color: inherit; }
+a:focus-visible { outline: 3px solid #4777b1; outline-offset: 4px; }
+h1, h2, h3, p { margin: 0; }
+
+.landing-container { width: min(calc(100% - 2 * var(--landing-gutter)), 1240px); margin-inline: auto; }
+.landing-skip { position: fixed; inset: 10px auto auto 12px; z-index: 3; padding: 10px 14px; border-radius: 8px; background: white; }
+.landing-skip:not(:focus) { clip-path: inset(50%); }
+
+.landing-header { position: absolute; inset: 0 0 auto; z-index: 1; }
+.landing-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-height: 88px; }
+.landing-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 720 clamp(17px, 2vw, 25px)/1.1 var(--landing-serif); letter-spacing: -.055em; }
+.landing-brand img { flex-shrink: 0; object-fit: contain; }
+.landing-nav { display: flex; align-items: center; gap: clamp(15px, 2.8vw, 36px); }
+.landing-nav-link, .landing-text-link { font-weight: 740; text-decoration: none; }
+.landing-nav-link:hover, .landing-text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.landing-nav-link { color: #1d2d49; }
+.landing-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 9px 22px; border: 1px solid transparent; border-radius: 999px; font-weight: 750; line-height: 1.15; text-decoration: none; transition: background .18s ease, box-shadow .18s ease, transform .18s ease; }
+.landing-button svg, .landing-text-link svg { flex-shrink: 0; }
+.landing-button:hover { transform: translateY(-2px); }
+.landing-button:active { transform: none; }
+.landing-button-primary { color: #fff8ed; background: linear-gradient(165deg, #a72b3f, #791524 65%, #641122); border-color: #9e3d4c; box-shadow: 0 8px 19px #761c3035, inset 0 1px 1px #ffc0bd5c; }
+.landing-button-primary:hover { box-shadow: 0 10px 24px #761c304d, inset 0 1px 2px #ffc0bd94; }
+.landing-button-outline { color: #671526; background: #fdf9f5df; border-color: #fff9f3; box-shadow: 0 5px 13px #283b6320; }
+.landing-button-outline:hover { background: #fffaf5; }
+.landing-nav .landing-button { min-height: 42px; padding: 8px 16px; font-size: 14px; }
+
+.landing-hero {
+  display: grid;
+  align-items: center;
+  min-height: clamp(515px, 74svh, 720px);
+  background-image: linear-gradient(180deg, #f4f6fbbb, transparent 23%, transparent 77%, #f4f6fb), linear-gradient(90deg, #f0f4fcf2 2%, #eff3fcc7 32%, #e9f0fc44 57%, transparent 76%), url('../assets/winter-hero.jpg');
+  background-position: center, center, right center;
+  background-size: cover;
+}
+.landing-intro { padding-block: clamp(117px, 15svh, 153px) clamp(58px, 8svh, 84px); }
+.landing-intro h1 { font: 740 clamp(57px, 7.15vw, 111px)/.995 var(--landing-serif); letter-spacing: -.075em; }
+.landing-intro h1 span { display: block; color: var(--landing-berry); }
+.landing-intro > p:not(.landing-preview-note) { max-width: 440px; margin-top: 21px; color: #283d5b; font-size: clamp(17px, 1.43vw, 21px); line-height: 1.52; font-weight: 550; }
+.landing-hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 25px; }
+.landing-preview-note { margin-top: 15px; color: #425470; font-size: 14px; }
+
+.landing-steps { padding-block: 19px clamp(46px, 6vw, 80px); scroll-margin-top: 24px; }
+.landing-steps > h2, .landing-gift-copy > h2 { font: 720 clamp(30px, 3.6vw, 48px)/1.12 var(--landing-serif); letter-spacing: -.055em; }
+.landing-steps > h2 { text-align: center; margin-bottom: 24px; }
+.landing-steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(13px, 1.7vw, 24px); }
+.landing-step { padding: clamp(17px, 2.5vw, 31px); border-radius: 22px; border: 1px solid #fff; background: linear-gradient(145deg, #fff, #f7f9fe); box-shadow: 0 8px 23px #263f6d12, inset 0 0 0 1px #e2e8f36b; }
+.landing-step-icon { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #f6e8eb; color: var(--landing-berry); }
+.landing-step h3 { margin: 14px 0 7px; font: 700 clamp(19px, 2vw, 24px)/1.18 var(--landing-serif); letter-spacing: -.035em; }
+.landing-step p, .landing-gift-copy li { color: var(--landing-text); font-size: clamp(14px, 1.22vw, 16px); line-height: 1.55; }
+
+.landing-extra { padding-bottom: clamp(35px, 5vw, 70px); }
+.landing-gift-card { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); border-radius: 27px; overflow: hidden; background: #fbf1ed; border: 1px solid #fff9f5; box-shadow: 0 13px 27px #25385f17; }
+.landing-gift-copy { padding: clamp(22px, 4.2vw, 58px); }
+.landing-gift-copy ul { display: grid; gap: 12px; margin: 20px 0; padding: 0; list-style: none; }
+.landing-gift-copy li { display: flex; align-items: flex-start; gap: 9px; }
+.landing-gift-copy li svg { color: var(--landing-berry); flex-shrink: 0; margin-top: 3px; }
+.landing-gift-card img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center 53%; }
+.landing-text-link { display: inline-flex; align-items: center; gap: 7px; color: var(--landing-berry); }
+.landing-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 79px; padding-block: 14px; border-top: 1px solid #dbe2ef; }
+.landing-footer .landing-brand { font-size: clamp(16px, 1.8vw, 21px); }
+.landing-footer .landing-text-link { font-size: 14px; }
+
+@media (max-width: 740px) {
+  .landing-header-inner { min-height: 70px; }
+  .landing-brand img { width: 44px; height: 35px; }
+  .landing-hero {
+    min-height: 500px;
+    background-image: linear-gradient(180deg, #f4f6fb54, transparent 28%, transparent 72%, #f4f6fb), linear-gradient(90deg, #eef4fbe8, #edf3faa3 59%, #e8f0fa26 100%), url('../assets/winter-hero.jpg');
+    background-position: center, center, 68% center;
+  }
+  .landing-intro { padding-block: 120px 67px; }
+  .landing-steps-grid { grid-template-columns: 1fr; }
+  .landing-step { padding: 19px; }
+  .landing-step h3 { margin-top: 11px; }
+  .landing-gift-card { grid-template-columns: 1fr; }
+  .landing-gift-card img { max-height: 260px; object-position: center 60%; }
+}
+
+@media (max-width: 440px) {
+  .landing-nav-link { display: none; }
+  .landing-intro h1 { font-size: clamp(46px, 12.4vw, 56px); }
+  .landing-intro > p:not(.landing-preview-note) { margin-top: 17px; }
+  .landing-hero-actions { margin-top: 20px; gap: 8px; }
+  .landing-hero-actions .landing-button { min-height: 47px; padding-inline: 14px; font-size: 14px; }
+  .landing-hero-actions .landing-button svg { width: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-button { transition: none; }
+}
