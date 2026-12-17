@@ -101,7 +101,7 @@ function InvitationLink({ event }: { event: Exchange }) {
 export function Invite({ events, initialId }: { events: Exchange[]; initialId?: string }) {
   const [id, setId] = useState(initialId ?? events[0]?.id ?? '');
   const event = events.find((item) => item.id === id) ?? events[0];
-  if (!event) return <p className="field-hint">Create a scheduled event on your account to share an invitation link.</p>;
+  if (!event) return <p className="field-hint">Open registration for a scheduled event you organize to share an invitation link.</p>;
 
   return (
     <div className="panel-stack">

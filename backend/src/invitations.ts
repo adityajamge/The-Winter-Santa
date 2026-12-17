@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { Invitation, InvitationPreview } from './exchanges-contract.ts';
-import { db, eventKey, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipKey, membershipState, tableName, writeTransaction, type ExchangeRecord, type MembershipRecord, type Transaction } from './exchanges.ts';
+import { db, eventKey, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipKey, membershipState, registrationStateOf, tableName, writeTransaction, type ExchangeRecord, type MembershipRecord, type Transaction } from './exchanges.ts';
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1000;
 type Failure = { status: 403 | 404 | 409 | 410; message: string };
@@ -11,7 +11,12 @@ const eventMissing: Failure = { status: 404, message: 'Event not found.' };
 const linkMissing: Failure = { status: 404, message: 'This invitation is invalid or has been revoked.' };
 const linkExpired: Failure = { status: 410, message: 'This invitation has expired. Ask the organizer for a new link.' };
 const eventClosed: Failure = { status: 409, message: 'This event is closed to new participants.' };
+const eventCancelled: Failure = { status: 410, message: 'The organizer cancelled this event.' };
+const registrationClosed: Failure = { status: 409, message: 'Registration for this event is closed.' };
 const concurrentChange: Failure = { status: 409, message: 'The event or invitation just changed. Try again.' };
+
+// Older events have no registration state and are open while scheduled.
+const acceptingRegistrations = 'exchange.#status = :scheduled AND (attribute_not_exists(exchange.registrationState) OR exchange.registrationState = :open)';
 
 function invitationKey(token: string): string {
   return `INVITE#${createHash('sha256').update(token).digest('hex')}`;
@@ -23,7 +28,9 @@ export async function issueInvitation(ownerId: string, eventId: string, regenera
   for (let attempt = 0; attempt < maxTransactionAttempts; attempt += 1) {
     const event = await getExchangeRecord(id);
     if (!event) return eventMissing;
+    if (event.exchange.status === 'cancelled') return eventCancelled;
     if (event.exchange.status !== 'scheduled') return eventClosed;
+    if (registrationStateOf(event) === 'closed') return registrationClosed;
 
     const now = Date.now();
     const previous = event.invitation;
@@ -37,9 +44,9 @@ export async function issueInvitation(ownerId: string, eventId: string, regenera
       { Put: { TableName, Item: lookup, ConditionExpression: 'attribute_not_exists(id)' } },
       { Update: {
         TableName, Key: { id }, UpdateExpression: 'SET invitation = :invitation',
-        ConditionExpression: `exchange.#status = :scheduled AND ${previous ? 'invitation.#token = :previous' : 'attribute_not_exists(invitation)'}`,
+        ConditionExpression: `${acceptingRegistrations} AND ${previous ? 'invitation.#token = :previous' : 'attribute_not_exists(invitation)'}`,
         ExpressionAttributeNames: { '#status': 'status', ...(previous && { '#token': 'token' }) },
-        ExpressionAttributeValues: { ':invitation': invitation, ':scheduled': 'scheduled', ...(previous && { ':previous': previous.token }) },
+        ExpressionAttributeValues: { ':invitation': invitation, ':scheduled': 'scheduled', ':open': 'open', ...(previous && { ':previous': previous.token }) },
       } },
     ];
     if (previous) transaction.push({ Delete: { TableName, Key: { id: invitationKey(previous.token) } } });
@@ -81,6 +88,7 @@ async function resolveInvitation(token: string): Promise<{ event: ExchangeRecord
   const event = await getExchangeRecord((Item as InvitationLookup).eventKey);
   if (!event?.invitation || event.invitation.token !== token) return linkMissing;
   if (event.invitation.expiresAt <= Date.now()) return linkExpired;
+  if (event.exchange.status === 'cancelled') return eventCancelled;
   if (event.exchange.status !== 'scheduled') return eventClosed;
   return { event, expiresAt: event.invitation.expiresAt };
 }
@@ -89,7 +97,7 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
   const invitation = await resolveInvitation(token);
   if ('status' in invitation) return invitation;
   const { name, budget, drawDate } = invitation.event.exchange;
-  return { name, budget, drawDate, expiresAt: new Date(invitation.expiresAt).toISOString() };
+  return { name, budget, drawDate, expiresAt: new Date(invitation.expiresAt).toISOString(), registrationState: registrationStateOf(invitation.event) };
 }
 
 export async function joinInvitation(userId: string, token: string): Promise<{ eventId: string } | Failure> {
@@ -103,6 +111,7 @@ export async function joinInvitation(userId: string, token: string): Promise<{ e
     const eventId = memberEventId(event);
     const previous = await getMembership(userId, eventId);
     if (previous && membershipState(previous) === 'joined') return { eventId };
+    if (registrationStateOf(event) === 'closed') return registrationClosed;
     if (previous && membershipState(previous) === 'removed') {
       return { status: 403, message: 'Ask the organizer to approve your rejoin before using the invitation link.' };
     }
@@ -116,9 +125,9 @@ export async function joinInvitation(userId: string, token: string): Promise<{ e
       { Update: {
         TableName, Key: { id: event.id },
         UpdateExpression: 'SET exchange.participants = exchange.participants + :one',
-        ConditionExpression: 'exchange.#status = :scheduled AND invitation.#token = :token AND invitation.expiresAt > :now',
+        ConditionExpression: `${acceptingRegistrations} AND invitation.#token = :token AND invitation.expiresAt > :now`,
         ExpressionAttributeNames: { '#status': 'status', '#token': 'token' },
-        ExpressionAttributeValues: { ':one': 1, ':scheduled': 'scheduled', ':token': token, ':now': Date.now() },
+        ExpressionAttributeValues: { ':one': 1, ':scheduled': 'scheduled', ':open': 'open', ':token': token, ':now': Date.now() },
       } },
     ])) return { eventId };
   }

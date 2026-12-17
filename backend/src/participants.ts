@@ -8,7 +8,7 @@ const cognito = new CognitoIdentityProviderClient({});
 type Failure = { status: 403 | 404 | 409; message: string };
 const eventMissing: Failure = { status: 404, message: 'Event not found.' };
 const membershipMissing: Failure = { status: 404, message: 'Participant not found.' };
-const eventClosed: Failure = { status: 409, message: 'Membership changes close after the Secret Santa draw.' };
+const eventClosed: Failure = { status: 409, message: 'Membership changes are unavailable after the draw or when an event is cancelled.' };
 const membershipChanged: Failure = { status: 409, message: 'This membership changed. Refresh the roster and try again.' };
 
 async function participantName(id: string, role: Participant['role']): Promise<string> {

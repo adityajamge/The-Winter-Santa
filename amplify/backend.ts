@@ -4,7 +4,7 @@ import { CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
-import { eventDetailsPath, eventInvitationPath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsApiName, eventsOwnerIndex, eventsPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsApiName, eventsOwnerIndex, eventsPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
@@ -39,6 +39,7 @@ httpApi.addRoutes({
   integration,
 });
 httpApi.addRoutes({ path: eventDetailsPath, methods: [HttpMethod.GET], integration });
+httpApi.addRoutes({ path: eventLifecyclePath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventInvitationPath, methods: [HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE], integration });
 httpApi.addRoutes({ path: invitationJoinPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventParticipantsPath, methods: [HttpMethod.GET], integration });

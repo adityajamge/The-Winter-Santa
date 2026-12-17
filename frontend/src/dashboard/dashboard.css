@@ -356,6 +356,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .event-status { padding: 5px 10px; }
 .status-active, .status-completed { background: #d2e9e5; color: #096754; }
 .status-scheduled { background: #f7e6cc; color: #673b12; }
+.status-cancelled { background: #f6e0e4; color: #802339; }
+.registration-open { background: #e3eee0; color: #2f582d; }
+.registration-closed { background: #e8edf6; color: #354863; }
+.event-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.list-badges { margin-top: 6px; }
+.event-card .event-registration { color: var(--muted); font-size: 12px; }
 .event-view { padding: 4px 10px; background: #f6f9ff; color: var(--ink); border: 1px solid #cad7eb; box-shadow: 0 2px 4px #3d598215; }
 .event-view:hover { background: #e8effc; }
 .quick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 1.54vw, 26px); }
@@ -434,7 +440,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .list-link { display: flex; align-items: center; width: 100%; gap: 11px; border: 0; border-radius: 9px; padding: 9px 5px; background: transparent; text-align: left; color: var(--ink); }
 .list-link:hover { background: #edf2fb; }
 .list-link img { border-radius: 8px; object-fit: cover; }
-.list-link > span { flex: 1; }
+.list-link > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list-link small, .gift-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
 .compact-form { grid-template-columns: minmax(0, 1fr) 114px auto; gap: 8px; align-items: end; }
 .compact-form .button, .chat-form .button { min-height: 44px; padding: 8px 13px; }

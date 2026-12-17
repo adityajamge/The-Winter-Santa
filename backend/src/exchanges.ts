@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import { eventsOwnerIndex, type CreateExchangeRequest, type ExchangeDetails, type SavedExchange } from './exchanges-contract.ts';
+import { eventsOwnerIndex, type CreateExchangeRequest, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
 
 export type ExchangeRecord = {
   id: string;
   eventOwnerId: string;
   createdAt: string;
-  exchange: ExchangeDetails;
+  exchange: Omit<ExchangeDetails, 'registrationState'> & { registrationState?: RegistrationState };
   invitation?: { token: string; expiresAt: number };
 };
 
@@ -91,7 +91,11 @@ export async function writeTransaction(items: Transaction): Promise<boolean> {
 export function exchangeForUser(record: ExchangeRecord, userId: string): SavedExchange {
   const { id, name, budget, drawDate, participants, status, exclusions } = record.exchange;
   const isOrganizer = record.eventOwnerId === userId;
-  return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, exclusions, isOrganizer };
+  return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, registrationState: registrationStateOf(record), exclusions, isOrganizer };
+}
+
+export function registrationStateOf(record: ExchangeRecord): RegistrationState {
+  return record.exchange.status === 'scheduled' ? record.exchange.registrationState ?? 'open' : 'closed';
 }
 
 export async function getAccessibleExchange(userId: string, id: string) {
@@ -142,7 +146,7 @@ export async function createExchange(ownerId: string, { requestId, name, budget,
   const id = eventKey(ownerId, requestId);
   const exchange: ExchangeDetails = {
     id: requestId, name, budget, drawDate,
-    participants: 1, status: 'scheduled', exclusions: 0,
+    participants: 1, status: 'scheduled', registrationState: 'open', exclusions: 0,
   };
   const record: ExchangeRecord = { id, eventOwnerId: ownerId, createdAt: new Date().toISOString(), exchange };
 

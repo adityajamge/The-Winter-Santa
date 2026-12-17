@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Check, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
+import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
 import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, wishlistKinds, type ChatMessage, type DeliveryStage, type Exchange, type WishlistItem } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -75,28 +76,31 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
   );
 }
 
-export function EventDetails({ exchange, delivery, onDelivery, onInvite, participants }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; participants?: ReactNode }) {
+export function EventDetails({ exchange, delivery, onDelivery, onInvite, participants, lifecycle }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; participants?: ReactNode; lifecycle?: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
 
   return (
     <div className="panel-stack">
+      <div className="event-badges"><EventStatusBadge status={exchange.status} /><RegistrationBadge state={exchange.registrationState} /></div>
       <dl className="event-facts">
         <div><dt>Budget</dt><dd>{formatBudget(exchange.budget)}</dd></div>
         {!participants && <div><dt>Participants</dt><dd>{exchange.participants}</dd></div>}
         <div><dt>Draw date</dt><dd>{formatDrawDate(exchange.drawDate)}</dd></div>
       </dl>
+      {lifecycle}
+      {onInvite && <button type="button" className="button button-secondary panel-submit" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
       {participants}
-      <section className="panel-section">
+      {!lifecycle && <section className="panel-section">
         <h3><LockKeyhole size={18} /> Private draw</h3>
         <p>{exchange.exclusions === 1 ? '1 excluded pair' : `${exchange.exclusions} excluded pairs`}. A valid draw skips self-matches and all excluded pairs.</p>
         {exchange.recipient && !revealed && <button type="button" className="button button-primary button-small" onClick={() => setRevealed(true)}><Gift size={17} /> Reveal my recipient</button>}
         {exchange.recipient && revealed && <div className="reveal-card" role="status"><Gift size={28} /><div><small>Your demo recipient</small><strong>{exchange.recipient}</strong></div></div>}
         {!exchange.recipient && <p className="field-hint">Your recipient appears here once the draw is ready.</p>}
-      </section>
+      </section>}
+      {lifecycle && exchange.status === 'scheduled' && <p className="field-hint">The Secret Santa draw is pending.</p>}
       {exchange.status === 'active' && (
         <label className="panel-label">Gift delivery<select value={delivery} onChange={(event) => onDelivery(event.target.value as DeliveryStage)}>{deliveryStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
       )}
-      {onInvite && <button type="button" className="button button-secondary panel-submit" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
     </div>
   );
 }
@@ -108,7 +112,13 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
         <li key={exchange.id}>
           <button type="button" className="list-link" onClick={() => onView(exchange.id)}>
             <img src={exchange.image} alt="" width="48" height="48" />
-            <span><strong>{exchange.name}</strong><small>{exchange.participants} participants · {formatBudget(exchange.budget)}</small></span>
+            <span>
+              <strong>{exchange.name}</strong><small>{exchange.participants} participants · {formatBudget(exchange.budget)}</small>
+              <span className="event-badges list-badges">
+                <EventStatusBadge status={exchange.status} />
+                {exchange.status === 'scheduled' && <RegistrationBadge state={exchange.registrationState} />}
+              </span>
+            </span>
             <ArrowRight size={18} />
           </button>
         </li>
@@ -207,6 +217,9 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
   );
 }
 
-export function Notifications() {
-  return <div className="list-note"><CalendarDays size={22} /><div><strong>Family Gift Exchange</strong><p>Your draw is scheduled for Dec 20.</p></div><Check size={18} /></div>;
+export function Notifications({ events }: { events: Exchange[] }) {
+  if (!events.length) return <p className="field-hint">You have no scheduled draws.</p>;
+  return <div className="panel-stack">{events.map((event) => (
+    <div className="list-note" key={event.id}><CalendarDays size={22} /><div><strong>{event.name}</strong><p>Draw date {formatDrawDate(event.drawDate)}</p></div></div>
+  ))}</div>;
 }

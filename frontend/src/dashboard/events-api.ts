@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type ParticipantRoster, type SavedExchange } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type SavedExchange } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 
 export class EventsApiError extends Error {
@@ -36,7 +36,8 @@ async function requestEvents<T>(path: string, options: RequestInit, requiresAuth
 
 function withArtwork(event: SavedExchange): Exchange {
   const index = Number.parseInt(event.id[0], 16) % eventArtwork.length;
-  return { ...event, image: eventArtwork[index] ?? eventArtwork[0] };
+  const registrationState = event.status === 'scheduled' ? event.registrationState ?? 'open' : 'closed';
+  return { ...event, registrationState, image: eventArtwork[index] ?? eventArtwork[0] };
 }
 
 export async function loadEvents(signal: AbortSignal): Promise<Exchange[]> {
@@ -57,6 +58,13 @@ export async function loadEvent(id: string, signal: AbortSignal): Promise<Exchan
 export async function loadParticipants(id: string, signal: AbortSignal): Promise<ParticipantRoster> {
   const { roster } = await requestEvents<{ roster: ParticipantRoster }>(`${eventsPath}/${encodeURIComponent(id)}/participants`, { signal });
   return roster;
+}
+
+export async function updateLifecycle(id: string, action: LifecycleAction): Promise<Exchange> {
+  const { event } = await requestEvents<{ event: SavedExchange }>(`${eventsPath}/${encodeURIComponent(id)}/lifecycle`, {
+    method: 'POST', body: JSON.stringify({ action }),
+  });
+  return withArtwork(event);
 }
 
 export async function changeMembership(id: string, participantId: string, version: string, action: 'remove' | 'leave' | 'approve'): Promise<void> {
@@ -81,7 +89,7 @@ export async function loadInvitation(token: string, signal: AbortSignal): Promis
   const { invitation } = await requestEvents<{ invitation: InvitationPreview }>(invitationPreviewPath, {
     method: 'POST', body: JSON.stringify({ token }), signal,
   }, false);
-  return invitation;
+  return { ...invitation, registrationState: invitation.registrationState ?? 'open' };
 }
 
 export async function joinInvitation(token: string): Promise<string> {

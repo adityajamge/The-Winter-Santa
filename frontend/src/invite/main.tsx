@@ -6,6 +6,7 @@ import type { InvitationPreview } from '../../../backend/src/exchanges-contract'
 import santaCap from '../assets/santa-cap.png';
 import { hasCognitoConfiguration } from '../configure-amplify';
 import { EventsApiError, joinInvitation, loadInvitation } from '../dashboard/events-api';
+import { RegistrationBadge } from '../dashboard/Lifecycle';
 import { formatBudget } from '../dashboard/model';
 import { formatInvitationDrawDate, formatInvitationExpiry, invitationAuthPath, readInvitationToken } from '../invitation-link';
 import '../dashboard/dashboard.css';
@@ -17,6 +18,8 @@ function InvitationContent({ token }: { token?: string }) {
   const [signedIn, setSignedIn] = useState<boolean>();
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [checking, setChecking] = useState(Boolean(token));
 
   useEffect(() => {
     if (!token) return;
@@ -25,9 +28,11 @@ function InvitationContent({ token }: { token?: string }) {
       if (!request.signal.aborted) setInvitation(data);
     }).catch((error: Error) => {
       if (!request.signal.aborted) setPageError(error.message);
+    }).finally(() => {
+      if (!request.signal.aborted) setChecking(false);
     });
     return () => request.abort();
-  }, [token]);
+  }, [token, refresh]);
 
   useEffect(() => {
     let mounted = true;
@@ -36,8 +41,13 @@ function InvitationContent({ token }: { token?: string }) {
     return () => { mounted = false; };
   }, []);
 
+  function checkRegistration() {
+    setChecking(true);
+    setRefresh((current) => current + 1);
+  }
+
   async function join() {
-    if (!token || joining) return;
+    if (!token || joining || checking || invitation?.registrationState === 'closed') return;
     setJoining(true);
     setJoinError('');
     try {
@@ -45,9 +55,10 @@ function InvitationContent({ token }: { token?: string }) {
       window.location.replace(`/dashboard?${new URLSearchParams({ event: eventId })}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not join the event. Try again.';
-      if (error instanceof EventsApiError && (error.status === 401 || error.status === 403)) setSignedIn(false);
+      if (error instanceof EventsApiError && error.status === 401) setSignedIn(false);
       if (error instanceof EventsApiError && (error.status === 404 || error.status === 410)) setPageError(message);
       else setJoinError(message);
+      if (error instanceof EventsApiError && error.status === 409) checkRegistration();
       setJoining(false);
     }
   }
@@ -70,9 +81,19 @@ function InvitationContent({ token }: { token?: string }) {
         <div><dt>Draw date</dt><dd><time dateTime={invitation.drawDate}>{formatInvitationDrawDate(invitation.drawDate)}</time></dd></div>
       </dl>
       <p className="field-hint">Invitation expires <time dateTime={invitation.expiresAt}>{formatInvitationExpiry(invitation.expiresAt)}</time>.</p>
-      {joinError && <p className="form-error" role="alert">{joinError}</p>}
-      {signedIn === undefined && <p role="status">Checking your sign-in…</p>}
-      {signedIn === false && (
+      {invitation.registrationState === 'closed' && (
+        <>
+          <RegistrationBadge state="closed" />
+          <p>The organizer has closed registration. You can use this link if registration reopens before it expires.</p>
+          <div className="invite-actions">
+            <button className="button button-secondary" type="button" disabled={checking} onClick={() => { setJoinError(''); checkRegistration(); }}>{checking ? 'Checking…' : 'Check Again'}</button>
+            <a className="text-button" href="/">Back to home</a>
+          </div>
+        </>
+      )}
+      {invitation.registrationState === 'open' && joinError && <p className="form-error" role="alert">{joinError}</p>}
+      {invitation.registrationState === 'open' && signedIn === undefined && <p role="status">Checking your sign-in…</p>}
+      {invitation.registrationState === 'open' && signedIn === false && (
         <>
           <p>Sign in or create an account to accept the invitation.</p>
           <div className="invite-actions">
@@ -81,9 +102,9 @@ function InvitationContent({ token }: { token?: string }) {
           </div>
         </>
       )}
-      {signedIn && (
+      {invitation.registrationState === 'open' && signedIn && (
         <div className="invite-actions">
-          <button className="button button-primary" type="button" onClick={join} disabled={joining}>{joining ? 'Joining…' : 'Join Event'}</button>
+          <button className="button button-primary" type="button" onClick={join} disabled={joining || checking}>{joining ? 'Joining…' : checking ? 'Checking…' : 'Join Event'}</button>
           {joining
             ? <button className="button button-secondary" type="button" disabled>Decline</button>
             : <a className="button button-secondary" href="/">Decline</a>}

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, CircleCheck, Gift, Heart, House, Leaf, Link2, LogOut, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, LogOut, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
 import { Invite } from './dashboard/Invite';
+import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
-import { eventArtwork, formatDrawDate, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
+import { eventArtwork, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
 
 const titles = {
   create: 'Create Event', events: 'My Events', wishlist: 'My Wishlist',
@@ -33,22 +34,16 @@ const quickActions = [
   { view: 'invite', label: 'Invite Friends', icon: Link2 },
 ] satisfies { view: PanelView; label: string; icon: LucideIcon }[];
 
-const statusIcons = { active: Leaf, scheduled: CalendarDays, completed: CircleCheck };
-
 function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
-  const StatusIcon = statusIcons[event.status];
-  const statusLabel = {
-    active: 'Active', scheduled: `Drawing on ${formatDrawDate(event.drawDate)}`, completed: 'Completed',
-  }[event.status];
-
   return (
     <article className="event-card">
       <div className="event-art"><img src={event.image} alt="" width="450" height="450" /></div>
       <div className="event-card-body">
         <h3 title={event.name}>{event.name}</h3>
         <p><Users size={17} /> {event.participants} {event.participants === 1 ? 'participant' : 'participants'}</p>
+        {event.status === 'scheduled' && <p className="event-registration">Registration {event.registrationState}</p>}
         <div className="event-card-actions">
-          <span className={`event-status status-${event.status}`}><StatusIcon size={15} /> {statusLabel}</span>
+          <EventStatusBadge status={event.status} />
           <button type="button" className="event-view" aria-label={`View ${event.name}`} onClick={onView}>View <ArrowRight size={16} /></button>
         </div>
       </div>
@@ -95,9 +90,10 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
       const loadedIds = new Set(saved.map((exchange) => exchange.id));
       const pending = [...pendingIndex.current];
       const unindexed = pending.filter((id) => !loadedIds.has(id));
+      const verified = new Map<string, Exchange>();
       const inaccessible = await Promise.all(unindexed.map(async (id) => {
         try {
-          await loadEvent(id, request.signal);
+          verified.set(id, await loadEvent(id, request.signal));
         } catch (error) {
           if (error instanceof EventsApiError && error.status === 404) return id;
         }
@@ -105,7 +101,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
       if (request.signal.aborted) return;
       for (const id of [...loadedIds, ...inaccessible]) if (id) pendingIndex.current.delete(id);
       const stillPending = new Set(pendingIndex.current);
-      setEvents((current) => [...current.filter((exchange) => stillPending.has(exchange.id)), ...saved]);
+      setEvents((current) => [...current.filter((exchange) => stillPending.has(exchange.id)).map((event) => verified.get(event.id) ?? event), ...saved]);
       setEventsStatus('ready');
     }).catch(() => {
       if (!request.signal.aborted) setEventsStatus('error');
@@ -138,7 +134,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     setMenuOpen(false);
     if (view === 'notifications') setNotificationUnread(false);
     if (view === 'messages') setUnread(0);
-    if (view === 'events' && signedIn && eventsStatus !== 'loading') refreshEvents();
+    if (signedIn && eventsStatus !== 'loading' && (view === 'events' || view === 'event' || view === 'invite')) refreshEvents();
     setPanel({ view, id });
   }
 
@@ -149,7 +145,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
 
   async function createEvent({ requestId, ...fields }: CreateExchangeRequest) {
     const exchange: Exchange = signedIn ? await saveEvent({ requestId, ...fields }) : {
-      ...fields, id: requestId, participants: 1, status: 'scheduled', exclusions: 0,
+      ...fields, id: requestId, participants: 1, status: 'scheduled', registrationState: 'open', exclusions: 0,
       image: eventArtwork[events.length % eventArtwork.length], isOrganizer: false,
     };
     if (signedIn) pendingIndex.current.add(exchange.id);
@@ -171,7 +167,15 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     refreshEvents();
   }
 
+  function applyLifecycle(event: Exchange) {
+    setEvents((current) => current.map((item) => item.id === event.id ? event : item));
+    refreshEvents();
+  }
+
   const selectedEvent = events.find((event) => event.id === panel?.id);
+  const inviteableEvents = events.filter((event) => event.isOrganizer && event.status === 'scheduled' && event.registrationState === 'open');
+  const scheduledEvents = events.filter((event) => event.status === 'scheduled');
+  const hasUnreadNotifications = notificationUnread && scheduledEvents.length > 0;
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
   const profileName = onSignOut ? email || 'Your account' : 'Aditya Jamge';
   const profileInitials = onSignOut ? email?.slice(0, 2).toUpperCase() || 'WS' : 'AJ';
@@ -217,8 +221,8 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
           <header className="dashboard-topbar">
             <button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></button>
             <div className="topbar-actions">
-              <button type="button" className="notification-button" aria-label={notificationUnread ? 'Notifications, 1 unread' : 'Notifications'} onClick={() => openPanel('notifications')}>
-                <span><Bell size={27} />{notificationUnread && <small aria-hidden="true">1</small>}</span>
+              <button type="button" className="notification-button" aria-label={hasUnreadNotifications ? 'Notifications, unread draws' : 'Notifications'} onClick={() => openPanel('notifications')}>
+                <span><Bell size={27} />{hasUnreadNotifications && <small aria-hidden="true">{scheduledEvents.length}</small>}</span>
               </button>
               <button type="button" className="profile-button" onClick={() => openPanel('profile')}>
                 <span className="avatar" aria-hidden="true">{profileInitials}</span>
@@ -285,17 +289,18 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
           {panel.view === 'event' && selectedEvent && (
             <EventDetails
               exchange={selectedEvent}
-              participants={signedIn && <Participants event={selectedEvent} onChange={refreshEvents} onLeave={() => leaveEvent(selectedEvent.id)} />}
+              participants={signedIn && <Participants key={selectedEvent.status} event={selectedEvent} onChange={refreshEvents} onLeave={() => leaveEvent(selectedEvent.id)} />}
+              lifecycle={signedIn && <LifecycleActions event={selectedEvent} onUpdate={applyLifecycle} onRefresh={refreshEvents} />}
               delivery={delivery[selectedEvent.id] ?? 'Preparing'}
               onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))}
-              onInvite={selectedEvent.isOrganizer && selectedEvent.status === 'scheduled' ? () => openPanel('invite', selectedEvent.id) : undefined}
+              onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined}
             />
           )}
           {panel.view === 'wishlist' && <Wishlist items={wishlist} onAdd={(item) => setWishlist((current) => [item, ...current])} onRemove={(id) => setWishlist((current) => current.filter((item) => item.id !== id))} />}
           {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
-          {panel.view === 'notifications' && <Notifications />}
-          {panel.view === 'invite' && <Invite events={events.filter((event) => event.isOrganizer && event.status === 'scheduled')} initialId={panel.id} />}
+          {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}
+          {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
           {panel.view === 'profile' && (
             <div className="profile-panel">
               <span className="avatar" aria-hidden="true">{profileInitials}</span>

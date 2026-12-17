@@ -4,10 +4,11 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventInvitationPath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventsPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
+import { isLifecycleAction, updateLifecycle } from './lifecycle.ts';
 import { changeMembership, listParticipants, type MembershipAction } from './participants.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
@@ -32,6 +33,7 @@ const privateRoutes = new Set([
   `POST ${eventInvitationPath}`, `PUT ${eventInvitationPath}`, `DELETE ${eventInvitationPath}`,
   `POST ${invitationJoinPath}`,
   `GET ${eventParticipantsPath}`, ...membershipRoutes.keys(),
+  `POST ${eventLifecyclePath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -115,6 +117,12 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     }
 
     if (!uuidPattern.test(eventId)) return json(404, { message: 'Event not found.' });
+    if (routeKey === `POST ${eventLifecyclePath}`) {
+      const action = parseBody(event)?.action;
+      if (!isLifecycleAction(action)) return json(400, { message: 'Choose a valid event action.' });
+      const result = await updateLifecycle(userId, eventId, action);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { event: result });
+    }
     if (routeKey === `DELETE ${eventInvitationPath}`) {
       const error = await revokeInvitation(userId, eventId);
       return error ? json(error.status, { message: error.message }) : json(200, { revoked: true });
