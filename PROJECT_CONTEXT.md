@@ -7,11 +7,17 @@
 
 ## AWS services we are using
 
-1. AWS Amplify (Gen 2)
-2. Amazon Cognito
-3. Amazon API Gateway
-4. AWS Lambda
-5. Amazon DynamoDB
+1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.
+2. **Amazon Cognito** provides the user pool and app client configured for email sign-in. Guest access through the identity pool is disabled.
+3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. Routes inherit the Cognito authorizer by default. The public `GET /api/health` route is available for deployment checks.
+4. **AWS Lambda** runs the `winter-santa-api` function on Node.js 22. It currently responds to the health check with `{"status":"ok"}`.
+5. **Amazon DynamoDB** provides an on-demand table in AWS with a string partition key named `id`. The table is provisioned for app data. Saving exchanges and wishlists still needs to be wired into the app.
+
+### Deployment setup
+
+Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` from branch `main` and runs the build from the repository root. The build uses an Amplify IAM service role to deploy the backend. The root [`amplify.yml`](amplify.yml) runs `npx ampx pipeline-deploy` first. That step generates `amplify_outputs.json` with the Cognito settings and API Gateway URL. Amplify then builds React and publishes `frontend/dist`.
+
+The dashboard currently uses sample data. The team plans to remove the earlier Amplify Gen 3 frontend preview.
 
 ## Our problem statement
 

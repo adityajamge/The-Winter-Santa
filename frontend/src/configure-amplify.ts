@@ -16,3 +16,6 @@ if (outputs) {
 
   Amplify.configure(rest ? { ...config, API: { ...config.API, REST: rest } } : config);
 }
+
+const cognito = Amplify.getConfig().Auth?.Cognito;
+export const hasCognitoConfiguration = Boolean(cognito?.userPoolId && cognito.userPoolClientId);

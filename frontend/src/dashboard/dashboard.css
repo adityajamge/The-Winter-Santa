@@ -28,6 +28,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline-offset: 3px;
 }
 
+[data-amplify-authenticator], .dashboard-auth-unavailable {
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: linear-gradient(180deg, #edf3fc85, #eef2fae8), url('../assets/landing-depth-mountains.jpg') center / cover;
+}
+
+[data-amplify-authenticator] {
+  --amplify-components-authenticator-router-box-shadow: 0 18px 50px #1c2c5230;
+  --amplify-components-button-primary-background-color: var(--berry);
+  --amplify-components-button-primary-hover-background-color: var(--berry-dark);
+  --amplify-components-button-link-color: var(--berry);
+  --amplify-components-tabs-item-active-color: var(--berry);
+  --amplify-components-tabs-item-active-border-color: var(--berry);
+}
+
+.dashboard-auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 auto 16px;
+  width: fit-content;
+  color: var(--ink);
+  font: 700 clamp(21px, 5vw, 29px)/1.2 var(--serif);
+  text-decoration: none;
+}
+.dashboard-auth-brand img { object-fit: contain; }
+.dashboard-auth-unavailable { display: grid; align-content: center; justify-items: center; gap: 12px; text-align: center; }
+.dashboard-auth-unavailable h1 { font-family: var(--serif); }
+.dashboard-auth-unavailable a { color: var(--berry); font-weight: 700; }
+
 .skip-link {
   position: fixed;
   z-index: 20;
@@ -188,6 +219,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 750;
 }
 .profile-button { gap: 11px; padding: 5px 17px 5px 10px; font-weight: 700; font-size: 17px; }
+.profile-button-label { max-width: min(30vw, 220px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -423,8 +455,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .list-note > div, .profile-panel > div { flex: 1; }
 .list-note p, .profile-panel p { margin: 4px 0; color: var(--muted); font-size: 14px; }
 .profile-panel { align-items: flex-start; }
+.profile-panel > div { min-width: 0; overflow-wrap: anywhere; }
 .profile-panel .avatar { width: 47px; height: 47px; }
-.profile-panel .text-button { margin-top: 6px; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
 .toast { position: fixed; inset: auto 20px 20px auto; z-index: 5; display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border-radius: 12px; background: #163b39; color: #f7fff9; box-shadow: var(--card-shadow); font-size: 14px; }
 .toast .icon-button { min-width: 30px; min-height: 30px; }
 

@@ -1,7 +1,43 @@
-import { StrictMode } from 'react';
+import { Authenticator } from '@aws-amplify/ui-react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './configure-amplify';
+import '@aws-amplify/ui-react/styles.css';
+import santaCap from './assets/santa-cap.png';
+import { hasCognitoConfiguration } from './configure-amplify';
+import './dashboard/dashboard.css';
+
+const App = lazy(() => import('./App'));
+
+const authComponents = {
+  Header: () => (
+    <a className="dashboard-auth-brand" href="/">
+      <img src={santaCap} alt="" width="58" height="44" />
+      The Winter Santa
+    </a>
+  ),
+};
+
+function DashboardEntry() {
+  if (!hasCognitoConfiguration) {
+    if (import.meta.env.DEV) return <App />;
+
+    return (
+      <main className="dashboard-auth-unavailable">
+        <h1>Dashboard sign-in is unavailable</h1>
+        <p>Try again after the site has finished deploying.</p>
+        <a href="/">Back to home</a>
+      </main>
+    );
+  }
+
+  return (
+    <Authenticator loginMechanisms={['email']} components={authComponents}>
+      {({ signOut, user }) => user && signOut
+        ? <App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} />
+        : <></>}
+    </Authenticator>
+  );
+}
 
 const root = document.getElementById('root');
 
@@ -11,6 +47,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={<p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>}>
+      <DashboardEntry />
+    </Suspense>
   </StrictMode>,
 );

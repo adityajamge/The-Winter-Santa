@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, CircleCheck, Gift, Heart, House, Leaf, Menu, MessageSquare, Plus, QrCode, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, CircleCheck, Gift, Heart, House, Leaf, LogOut, Menu, MessageSquare, Plus, QrCode, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Invite, JoinEvent, Messages, Notifications, Panel, Wishlist } from './dashboard/Panels';
 import { demoInvite, eventArtwork, formatDrawDate, giftIdeas, initialEvents, initialMessages, initialWishlist, type DeliveryStage, type Exchange } from './dashboard/model';
-import './dashboard/dashboard.css';
 
 const titles = {
   create: 'Create Event', join: 'Join Event', events: 'My Events', wishlist: 'My Wishlist',
@@ -53,7 +52,7 @@ function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
   );
 }
 
-export function App() {
+export default function App({ email, onSignOut }: { email?: string; onSignOut?: () => void }) {
   const [events, setEvents] = useState(initialEvents);
   const [wishlist, setWishlist] = useState(initialWishlist);
   const [messages, setMessages] = useState(initialMessages);
@@ -113,6 +112,8 @@ export function App() {
 
   const selectedEvent = events.find((event) => event.id === panel?.id);
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
+  const profileName = onSignOut ? email || 'Your account' : 'Aditya Jamge';
+  const profileInitials = onSignOut ? email?.slice(0, 2).toUpperCase() || 'WS' : 'AJ';
   const stats = [
     { label: 'Total Events', icon: Gift, value: events.length },
     { label: 'Friends Involved', icon: UserRoundPlus, value: events.reduce((count, event) => count + event.participants, 0) },
@@ -148,12 +149,16 @@ export function App() {
               <button type="button" className="notification-button" aria-label={notificationUnread ? 'Notifications, 1 unread' : 'Notifications'} onClick={() => openPanel('notifications')}>
                 <span><Bell size={27} />{notificationUnread && <small aria-hidden="true">1</small>}</span>
               </button>
-              <button type="button" className="profile-button" onClick={() => openPanel('profile')}><span className="avatar" aria-hidden="true">AJ</span><span>Aditya Jamge</span><ChevronDown size={17} /></button>
+              <button type="button" className="profile-button" onClick={() => openPanel('profile')}>
+                <span className="avatar" aria-hidden="true">{profileInitials}</span>
+                <span className="profile-button-label">{profileName}</span>
+                <ChevronDown size={17} />
+              </button>
             </div>
           </header>
           <div className="hero-copy content-width">
             <p className="hero-eyebrow">Welcome back,</p>
-            <h1 id="welcome-heading">Aditya! <span aria-hidden="true">👋</span></h1>
+            <h1 id="welcome-heading">{onSignOut ? 'Santa' : 'Aditya'}! <span aria-hidden="true">👋</span></h1>
             <p className="hero-description">Bring your friends together and make<br className="hero-line-break" /> gifting more meaningful this winter.</p>
             <div className="hero-actions">
               <button type="button" className="button button-primary" onClick={() => openPanel('create')}><Plus size={26} /> Create Event</button>
@@ -212,7 +217,19 @@ export function App() {
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications />}
           {panel.view === 'invite' && <Invite exchanges={events} initialId={panel.id} />}
-          {panel.view === 'profile' && <div className="profile-panel"><span className="avatar" aria-hidden="true">AJ</span><div><strong>Aditya Jamge</strong><p>Keep your gift preferences up to date for your Santa.</p><button type="button" className="text-button" onClick={() => openPanel('wishlist')}>Update Wishlist <ArrowRight size={16} /></button></div></div>}
+          {panel.view === 'profile' && (
+            <div className="profile-panel">
+              <span className="avatar" aria-hidden="true">{profileInitials}</span>
+              <div>
+                <strong>{profileName}</strong>
+                <p>Keep your gift preferences up to date for your Santa.</p>
+                <div className="profile-actions">
+                  <button type="button" className="text-button" onClick={() => openPanel('wishlist')}>Update Wishlist <ArrowRight size={16} /></button>
+                  {onSignOut && <button type="button" className="text-button" onClick={onSignOut}>Sign out <LogOut size={16} /></button>}
+                </div>
+              </div>
+            </div>
+          )}
         </Panel>
       )}
       {notice && <div className="toast" role="status"><Check size={19} /> {notice}<button type="button" className="icon-button" onClick={() => setNotice('')} aria-label="Dismiss confirmation"><X size={17} /></button></div>}
