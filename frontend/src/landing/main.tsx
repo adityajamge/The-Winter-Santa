@@ -1,9 +1,10 @@
-import { StrictMode, useEffect, useRef } from 'react';
+import { StrictMode, useEffect, useRef, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Heart, MessageSquare, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react';
 import santaCap from '../assets/santa-cap.png';
 import wrappedGift from '../assets/concierge-gift.jpg';
 import mountains from '../assets/landing-depth-mountains.jpg';
+import santaSleigh from '../assets/landing-santa-sleigh.webp';
 import chalet from '../assets/landing-depth-chalet.webp';
 import fir from '../assets/landing-depth-fir.webp';
 import berries from '../assets/landing-depth-berries.webp';
@@ -14,6 +15,21 @@ const steps = [
   { title: 'Share a private wishlist', detail: 'Give your Santa a few hints about what you love and what you’d prefer to skip.', icon: Heart },
   { title: 'Draw in secret', detail: 'Each Santa sees their own recipient. If someone drops out, only the affected participants need an update.', icon: Shuffle },
 ];
+
+const snowflakes = Array.from({ length: 45 }, (_, index) => {
+  const foreground = index % 3 === 0;
+  const duration = (foreground ? 7 : 12) + (index % 7);
+  const phase = ((index * 17) % 47) / 47;
+
+  return {
+    left: `${1 + (index * 29) % 97}%`,
+    opacity: foreground ? .9 : .65,
+    animationDuration: `${duration}s`,
+    animationDelay: `${-phase * duration}s`,
+    '--snow-size': `${(foreground ? 3.5 : 1.5) + (index % 5) * .45}px`,
+    '--snow-drift': `${(index % 7 - 3) * 8}px`,
+  } as CSSProperties;
+});
 
 function LandingPage() {
   const hero = useRef<HTMLElement>(null);
@@ -92,9 +108,15 @@ function LandingPage() {
         <section className="landing-hero" ref={hero} aria-labelledby="landing-title">
           <div className="winter-scene" aria-hidden="true">
             <img className="winter-layer winter-mountains" src={mountains} alt="" width="1920" height="640" decoding="async" />
+            <div className="winter-santa-flight">
+              <img src={santaSleigh} alt="" width="840" height="280" decoding="async" />
+            </div>
             <img className="winter-layer winter-chalet" src={chalet} alt="" width="1100" height="733" fetchPriority="high" />
             <img className="winter-layer winter-fir" src={fir} alt="" width="500" height="750" decoding="async" />
             <img className="winter-layer winter-berries" src={berries} alt="" width="650" height="217" decoding="async" />
+            <div className="winter-snow">
+              {snowflakes.map((flake) => <span className="winter-snowflake" key={flake.left} style={flake} />)}
+            </div>
           </div>
           <div className="landing-container landing-intro">
             <h1 id="landing-title">Secret Santa,<span>sorted.</span></h1>
