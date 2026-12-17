@@ -89,6 +89,8 @@ Organizer link operations use `POST`, `PUT`, and `DELETE /api/events/{eventId}/i
 
 Local verification passed the production build, DynamoDB Local API tests, and browser tests with simulated Cognito and API Gateway. The checks covered copy and WhatsApp message formatting, registered users with and without a session, unregistered users through email confirmation, explicit join and decline, My Events after a reload, mobile layout, expired and invalid links, rotation and revocation, owner-only management, privacy, duplicate joins, and the draw lock. AWS deployment and live end-to-end verification are pending approval.
 
+Piyush's interactive local runner serves the current frontend at `http://127.0.0.1:5175/dashboard` and routes requests through simulated Cognito and API Gateway to the repository's Lambda handlers. It starts a fresh in-memory DynamoDB Local database and provides seeded organizer and guest accounts plus a local registration verification code. The runner lives outside the application repository. Chrome verification covered organizer login, event creation, WhatsApp message formatting, new account verification, guest login, and joining the event, with requests confined to loopback.
+
 Wishlists, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are still previews.
 
 ## Our problem statement
