@@ -7,6 +7,7 @@ import { hasCognitoConfiguration } from './configure-amplify';
 import './dashboard/dashboard.css';
 
 const App = lazy(() => import('./App'));
+const dashboardLoading = <p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>;
 
 const authComponents = {
   Header: () => (
@@ -19,7 +20,9 @@ const authComponents = {
 
 function DashboardEntry() {
   if (!hasCognitoConfiguration) {
-    if (import.meta.env.DEV) return <App />;
+    if (import.meta.env.DEV) {
+      return <Suspense fallback={dashboardLoading}><App /></Suspense>;
+    }
 
     return (
       <main className="dashboard-auth-unavailable">
@@ -32,9 +35,13 @@ function DashboardEntry() {
 
   return (
     <Authenticator loginMechanisms={['email']} components={authComponents}>
-      {({ signOut, user }) => user && signOut
-        ? <App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} />
-        : <></>}
+      {({ signOut, user }) => (
+        <Suspense fallback={dashboardLoading}>
+          {user && signOut
+            ? <App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} />
+            : dashboardLoading}
+        </Suspense>
+      )}
     </Authenticator>
   );
 }
@@ -47,8 +54,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <Suspense fallback={<p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>}>
-      <DashboardEntry />
-    </Suspense>
+    <DashboardEntry />
   </StrictMode>,
 );
