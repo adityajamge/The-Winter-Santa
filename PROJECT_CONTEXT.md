@@ -17,13 +17,42 @@
 
 Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` from branch `main` and runs the build from the repository root. The build uses an Amplify IAM service role to deploy the backend. The root [`amplify.yml`](amplify.yml) runs `npx ampx pipeline-deploy` first. That step generates `amplify_outputs.json` with the Cognito settings and API Gateway URL. Amplify then builds React and publishes `frontend/dist`.
 
-### Current data integration
+### Current project progress
 
-Signed-in **Create Event** saves an exchange by calling API Gateway, which invokes Lambda and writes to DynamoDB. **My Events** calls the same API and lists events for the signed-in user. Event records include the name, budget, draw date, status, participant count, and invite code. The API derives ownership from Cognito and checks required fields on the server. Repeated submissions with the same request ID are safe to retry.
+| Area | Status |
+| --- | --- |
+| Landing page and React dashboard | Implemented |
+| Cognito email sign-up, sign-in, and sign-out | Implemented |
+| API Gateway health route | Implemented; public `GET /api/health` |
+| Create Event and My Events API | Implemented; authenticated `POST /api/events` and `GET /api/events` |
+| Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
+| GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
+| Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
 
-The app does not use a local DynamoDB database. With the ignored `amplify_outputs.json` file present, the local frontend uses the configured AWS Cognito and API Gateway endpoints, and event changes are saved in the AWS table. Without AWS configuration, the dashboard opens its in-memory sample preview.
+### DynamoDB table and fields
 
-Wishlists, joining events, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are not yet persisted. The earlier Amplify Gen 3 frontend preview is not part of the current setup.
+The backend defines one application table, with the logical CDK resource name `ApplicationTable`. AWS generates its deployed physical table name. It uses on-demand billing and a string `id` partition key.
+
+The `EventsByOwner` global secondary index has `eventOwnerId` (string) as its partition key and `createdAt` (string, ISO timestamp) as its sort key. The app uses this index to list a signed-in user's events by creation time.
+
+Each item has these top-level attributes:
+
+| Attribute | Type | Purpose |
+| --- | --- | --- |
+| `id` | String | Table key, formatted as `EXCHANGE#<cognito-user-id>#<request-id>` |
+| `eventOwnerId` | String | Event owner's Cognito `sub` value; also the index partition key |
+| `createdAt` | String | ISO timestamp; also the index sort key |
+| `exchange` | Map | The event details shown by the dashboard |
+
+The `exchange` map contains `id` (string), `name` (string), `budget` (number), `drawDate` (string in `YYYY-MM-DD` format), `participants` (number), `status` (`scheduled`, `active`, or `completed`), `exclusions` (number), and `code` (string invite code). Newly created events start with one participant and `scheduled` status.
+
+### How event data is saved
+
+Signed-in **Create Event** calls API Gateway, which invokes Lambda and writes the event to DynamoDB. **My Events** calls the API to list the current user's events. The API checks required fields, derives ownership from Cognito, and makes create requests safe to retry using a request ID.
+
+The app does not use a local DynamoDB database. With the ignored `amplify_outputs.json` file present, a local frontend uses the configured AWS Cognito and API Gateway endpoints, so event changes go to the AWS table. Without AWS configuration, the dashboard opens an in-memory sample preview.
+
+Wishlists, joining events, participant membership, managing excluded pairs, Secret Santa assignments and re-draws, anonymous chat, and gift tracking are not yet persisted. The earlier Amplify Gen 3 frontend preview is not part of the current setup.
 
 ## Our problem statement
 
