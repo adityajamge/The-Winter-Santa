@@ -111,7 +111,14 @@ function LandingPage() {
             <div className="winter-santa-flight">
               <img src={santaSleigh} alt="" width="840" height="280" decoding="async" />
             </div>
-            <img className="winter-layer winter-chalet" src={chalet} alt="" width="1100" height="733" fetchPriority="high" />
+            <div className="winter-layer winter-chalet">
+              <div className="winter-chimney-smoke">
+                {Array.from({ length: 10 }, (_, index) => (
+                  <span className="winter-smoke-wisp" key={index} style={{ animationDelay: `${(-index * 0.8).toFixed(1)}s` }} />
+                ))}
+              </div>
+              <img className="winter-chalet-art" src={chalet} alt="" width="1100" height="733" fetchPriority="high" />
+            </div>
             <img className="winter-layer winter-fir" src={fir} alt="" width="500" height="750" decoding="async" />
             <img className="winter-layer winter-berries" src={berries} alt="" width="650" height="217" decoding="async" />
             <div className="winter-snow">

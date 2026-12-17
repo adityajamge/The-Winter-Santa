@@ -13,7 +13,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; }
 a { color: inherit; }
 a:focus-visible { outline: 3px solid #4777b1; outline-offset: 4px; }
 h1, h2, h3, p { margin: 0; }
@@ -23,8 +23,8 @@ h1, h2, h3, p { margin: 0; }
 .landing-skip:not(:focus) { clip-path: inset(50%); }
 
 .landing-header { position: absolute; inset: 0 0 auto; z-index: 1; }
-.landing-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-height: 88px; }
-.landing-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 720 clamp(17px, 2vw, 25px)/1.1 var(--landing-serif); letter-spacing: -.055em; }
+.landing-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-height: 80px; }
+.landing-brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font: 720 clamp(17px, 1.7vw, 22px)/1.1 var(--landing-serif); letter-spacing: -.045em; }
 .landing-brand img { flex-shrink: 0; object-fit: contain; }
 .landing-nav { display: flex; align-items: center; gap: clamp(15px, 2.8vw, 36px); }
 .landing-nav-link, .landing-text-link { font-weight: 740; text-decoration: none; }
@@ -43,7 +43,7 @@ h1, h2, h3, p { margin: 0; }
 .landing-hero {
   display: grid;
   align-items: center;
-  min-height: clamp(515px, 74svh, 720px);
+  min-height: clamp(470px, 69svh, 650px);
   position: relative;
   isolation: isolate;
 }
@@ -53,7 +53,7 @@ h1, h2, h3, p { margin: 0; }
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #f4f6fb81, transparent 23%, transparent 77%, #f4f6fb), linear-gradient(90deg, #f1f5fcde 2%, #f0f4fcb5 30%, #eef3fc3b 50%, transparent 72%);
+  background: linear-gradient(180deg, #f4f6fb72, transparent 18%, transparent 78%, #f4f6fb), linear-gradient(90deg, #f1f5fce8 2%, #f0f4fca8 24%, #eef3fc40 40%, transparent 63%);
 }
 .winter-layer { position: absolute; display: block; height: auto; transition: transform .22s ease-out; }
 .winter-mountains {
@@ -62,20 +62,72 @@ h1, h2, h3, p { margin: 0; }
   width: calc(100% + 40px);
   height: calc(100% + 72px);
   object-fit: cover;
-  object-position: right 58%;
+  object-position: 86% top;
   transform: translate3d(calc(var(--scene-x, 0) * -8px), calc(var(--scene-y, 0) * -5px + var(--scene-scroll, 0) * 42px), 0);
 }
 .winter-chalet {
-  right: clamp(24px, 6vw, 110px);
+  right: clamp(18px, 4.5vw, 80px);
   bottom: 1%;
-  width: clamp(470px, 58vw, 970px);
-  filter: drop-shadow(0 15px 19px #2b446b26);
+  width: clamp(400px, 49vw, 800px);
   transform: translate3d(calc(var(--scene-x, 0) * -20px), calc(var(--scene-y, 0) * -11px + var(--scene-scroll, 0) * 21px), 0);
 }
+.winter-chalet-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 15px 19px #2b446b26);
+}
+.winter-chimney-smoke {
+  position: absolute;
+  /* The chimney opening is measured relative to the chalet artwork. */
+  left: 74.2%;
+  top: 10.9%;
+  width: 9.8%;
+  aspect-ratio: 0.84;
+  transform: translate(-50%, -50%);
+}
+.winter-chimney-smoke::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 44%;
+  width: 77%;
+  height: 87%;
+  background:
+    radial-gradient(ellipse 39% 57% at 49% 62%, #47586fcd, #6b7c936a 52%, transparent 100%),
+    radial-gradient(ellipse 43% 34% at 43% 31%, #6a7e95a1, transparent 100%);
+  transform-origin: 50% 92%;
+  animation: winter-smoke-curl 2.8s ease-in-out infinite alternate;
+}
+.winter-smoke-wisp {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 32% 43% at 54% 61%, #495b73e6, #6d809876 49%, transparent 100%),
+    radial-gradient(ellipse 42% 32% at 36% 41%, #60748db4, #7f93a851 57%, transparent 100%),
+    radial-gradient(ellipse 30% 34% at 67% 31%, #869aaf73, #a6b5c630 51%, transparent 100%);
+  animation: winter-smoke-rise 8s linear infinite;
+}
+.winter-smoke-wisp:nth-child(even) { --smoke-wind: 0.78; }
+@keyframes winter-smoke-curl {
+  from { opacity: .61; transform: translateX(-50%) skewX(8deg) scale(.89, 1.05); }
+  to { opacity: .86; transform: translateX(-50%) skewX(-6deg) scale(1.06, .93); }
+}
+@keyframes winter-smoke-rise {
+  0% { opacity: 0; transform: translate3d(0, 5%, 0) scale(.18, .26); }
+  8% { opacity: .74; transform: translate3d(1%, -8%, 0) rotate(5deg) scale(.31, .41); }
+  16% { opacity: .94; transform: translate3d(3%, -22%, 0) rotate(8deg) scale(.46, .58); }
+  33% { opacity: .77; transform: translate3d(-3%, -52%, 0) rotate(-7deg) scale(.66, .79); }
+  60% { opacity: .48; transform: translate3d(calc(-36% * var(--smoke-wind, 1)), -99%, 0) rotate(-23deg) scale(1, .94); }
+  83% { opacity: .18; transform: translate3d(calc(-72% * var(--smoke-wind, 1)), -140%, 0) rotate(-39deg) scale(1.33, 1.08); }
+  100% { opacity: 0; transform: translate3d(calc(-105% * var(--smoke-wind, 1)), -172%, 0) rotate(-48deg) scale(1.58, 1.2); }
+}
 .winter-fir {
-  right: max(-105px, -5vw);
+  right: max(-105px, -6vw);
   bottom: -12%;
-  width: clamp(165px, 26vw, 425px);
+  width: clamp(155px, 21vw, 345px);
   transform: translate3d(calc(var(--scene-x, 0) * -34px), calc(var(--scene-y, 0) * -19px - var(--scene-scroll, 0) * 16px), 0);
 }
 .winter-berries {
@@ -130,15 +182,15 @@ h1, h2, h3, p { margin: 0; }
   to { transform: translate3d(var(--snow-drift), 105%, 0); }
 }
 
-.landing-intro { padding-block: clamp(117px, 15svh, 153px) clamp(58px, 8svh, 84px); }
-.landing-intro h1 { font: 740 clamp(57px, 7.15vw, 111px)/.995 var(--landing-serif); letter-spacing: -.075em; }
+.landing-intro { padding-block: clamp(110px, 13svh, 136px) clamp(48px, 7svh, 76px); }
+.landing-intro h1 { font: 740 clamp(43px, 5.15vw, 76px)/1.04 var(--landing-serif); letter-spacing: -.065em; }
 .landing-intro h1 span { display: block; color: var(--landing-berry); }
-.landing-intro > p:not(.landing-preview-note) { max-width: 440px; margin-top: 21px; color: #283d5b; font-size: clamp(17px, 1.43vw, 21px); line-height: 1.52; font-weight: 550; }
-.landing-hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 25px; }
-.landing-preview-note { margin-top: 15px; color: #425470; font-size: 14px; }
+.landing-intro > p:not(.landing-preview-note) { max-width: 405px; margin-top: 17px; color: #283d5b; font-size: clamp(16px, 1.26vw, 18px); line-height: 1.5; font-weight: 550; }
+.landing-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 21px; }
+.landing-preview-note { margin-top: 12px; color: #425470; font-size: 14px; }
 
 .landing-steps { padding-block: 19px clamp(46px, 6vw, 80px); scroll-margin-top: 24px; }
-.landing-steps > h2, .landing-gift-copy > h2 { font: 720 clamp(30px, 3.6vw, 48px)/1.12 var(--landing-serif); letter-spacing: -.055em; }
+.landing-steps > h2, .landing-gift-copy > h2 { font: 720 clamp(28px, 2.85vw, 40px)/1.14 var(--landing-serif); letter-spacing: -.05em; }
 .landing-steps > h2 { text-align: center; margin-bottom: 24px; }
 .landing-steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(13px, 1.7vw, 24px); }
 .landing-step { padding: clamp(17px, 2.5vw, 31px); border-radius: 22px; border: 1px solid #fff; background: linear-gradient(145deg, #fff, #f4f7fe); box-shadow: 0 17px 30px -12px #29457842, inset 0 -3px 0 #e1e8f38c; }
@@ -158,18 +210,22 @@ h1, h2, h3, p { margin: 0; }
 .landing-footer .landing-brand { font-size: clamp(16px, 1.8vw, 21px); }
 .landing-footer .landing-text-link { font-size: 14px; }
 
+@media (max-width: 900px) {
+  .landing-hero { min-height: 0; align-items: start; }
+  .landing-intro { padding-block: clamp(100px, 13vw, 115px) clamp(207px, 33vw, 285px); }
+  .landing-intro h1 { font-size: clamp(40px, 6.6vw, 57px); }
+  .winter-scene::after { background: linear-gradient(180deg, #f4f6fba3, #edf3fbb0 37%, #edf3fa35 59%, transparent 76%, #f4f6fb), linear-gradient(90deg, #edf3fb70, transparent 68%); }
+  .winter-mountains { top: auto; bottom: -20px; height: 75%; object-position: 76% top; mask-image: linear-gradient(transparent, #000 20%); }
+  .winter-chalet { right: 4%; bottom: 1%; width: clamp(280px, 66vw, 520px); }
+  .winter-fir { right: -8%; bottom: -5%; width: clamp(112px, 25vw, 205px); }
+}
+
 @media (max-width: 740px) {
   .landing-header-inner { min-height: 70px; }
   .landing-brand img { width: 44px; height: 35px; }
-  .landing-hero { min-height: 500px; }
-  .winter-scene::after { background: linear-gradient(180deg, #f4f6fb9c, transparent 24%, transparent 69%, #f4f6fb), linear-gradient(90deg, #f0f4fbf0, #eff4fbb8 65%, #eef3fb26); }
-  .winter-mountains { object-position: 65% center; }
-  .winter-chalet { right: -11%; bottom: 3%; width: clamp(365px, 81vw, 625px); }
-  .winter-fir { right: -15%; bottom: -5%; width: clamp(122px, 30vw, 210px); }
   .winter-berries { top: 5%; left: auto; right: -6%; width: clamp(138px, 36vw, 245px); }
   .winter-santa-flight { top: 74px; }
   .winter-snowflake:nth-child(4n + 2) { display: none; }
-  .landing-intro { padding-block: 120px 67px; }
   .landing-steps-grid { grid-template-columns: 1fr; }
   .landing-step { padding: 19px; }
   .landing-step h3 { margin-top: 11px; }
@@ -179,16 +235,24 @@ h1, h2, h3, p { margin: 0; }
 
 @media (max-width: 440px) {
   .landing-nav-link { display: none; }
-  .landing-intro h1 { font-size: clamp(46px, 12.4vw, 56px); }
-  .landing-intro > p:not(.landing-preview-note) { margin-top: 17px; }
-  .landing-hero-actions { margin-top: 20px; gap: 8px; }
+  .landing-header-inner { gap: 8px; }
+  .landing-brand { gap: 6px; font-size: 16px; }
+  .landing-nav .landing-button { padding-inline: 11px; font-size: 13px; }
+  .landing-intro { padding-bottom: 220px; }
+  .landing-intro h1 { font-size: clamp(36px, 10.2vw, 45px); }
+  .landing-intro > p:not(.landing-preview-note) { margin-top: 14px; }
+  .landing-hero-actions { margin-top: 17px; gap: 8px; }
   .landing-hero-actions .landing-button { min-height: 47px; padding-inline: 14px; font-size: 14px; }
   .landing-hero-actions .landing-button svg { width: 16px; }
+  .winter-chalet { right: -2%; width: clamp(250px, 72vw, 310px); }
+  .winter-chimney-smoke { width: 12%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .landing-button { transition: none; }
   .winter-layer { transform: none; transition: none; }
+  .winter-chimney-smoke { display: none; }
+  .winter-chimney-smoke::before, .winter-smoke-wisp { animation: none; }
   .winter-santa-flight { left: auto; right: 15%; animation: none; }
   .winter-santa-flight img { animation: none; }
   .winter-snow { display: none; }
