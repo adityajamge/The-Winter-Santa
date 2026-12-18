@@ -39,6 +39,8 @@ Amplify Hosting deploys the GitHub repository `adityajamge/The-Winter-Santa` fro
 
 The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyush's approval before creating, modifying, or deploying cloud resources. At invitation verification, Amplify had only `main` connected, with auto-build enabled and branch auto-creation disabled.
 
+Local developers can refresh `amplify_outputs.json` with `npm run sync:aws` or refresh it and start both local apps with `npm run dev:aws`. These commands use the Amplify Gen 2 CLI to read the existing `main` deployment of app `dlb3k1x12cj84`. They select the deployed region (`ap-southeast-2`) automatically and use the developer's authorized AWS CLI session. The ordinary `npm run dev` continues using the current local configuration. Configuration refresh is separate from deploying resources and the file remains Git-ignored. A live refresh with the available default profile generated a configuration containing Cognito, API Gateway, and the S3 photo storage settings. The complete `dev:aws` command also started both local servers successfully, with HTTP 200 responses from `/app/profile` and `/api/health`.
+
 ### Current project progress
 
 | Area | Status |

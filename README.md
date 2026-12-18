@@ -16,6 +16,17 @@ npm run dev
 - `GET /api/health` returns `{"status":"ok"}`. Check it [through the frontend proxy](http://127.0.0.1:5173/api/health) or [directly from Express](http://127.0.0.1:3001/api/health).
 - Set `API_PORT` in your shell before starting both apps to use a different backend port.
 
+With an authorized AWS CLI session, run `npm run sync:aws` to regenerate the local `amplify_outputs.json` from the deployed `main` branch of The-Winter-Santa. Run `npm run dev:aws` to refresh the configuration automatically before starting the local frontend and backend. If the refresh fails, this command stops so that the app does not start with stale configuration. The usual `npm run dev` still works with the existing local configuration or sample data. Both sync commands select the app's AWS region (`ap-southeast-2`) automatically.
+
+For example, if the team provided the `winter-santa` AWS CLI profile, choose it in PowerShell before running the command:
+
+```powershell
+$env:AWS_PROFILE = 'winter-santa'
+npm run dev:aws
+```
+
+This uses `ampx generate outputs` to read the existing Amplify deployment. It requires an active AWS developer session with access to the deployed backend's outputs. It does not deploy any resources. Sign in to the website separately through Cognito to access its application data.
+
 Run `npm run build` to check TypeScript and build both apps. After building, `npm start` starts the compiled API.
 
 ## AWS configuration
