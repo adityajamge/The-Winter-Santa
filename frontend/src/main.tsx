@@ -9,7 +9,7 @@ import { RegistrationFormFields, registrationFields, registrationServices } from
 import './dashboard/dashboard.css';
 
 const App = lazy(() => import('./App'));
-const dashboardLoading = <p className="dashboard-auth-unavailable" role="status">Loading dashboard…</p>;
+const dashboardLoading = <main className="dashboard-auth-unavailable dashboard-entry-loading" role="status"><span className="dashboard-entry-loader" aria-hidden="true" />Loading dashboard…</main>;
 const invitationToken = readInvitationToken();
 const registering = new URLSearchParams(window.location.search).get('auth') === 'register';
 

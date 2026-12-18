@@ -93,7 +93,10 @@ export function useAccountProfile(signedIn: boolean) {
     setPhotoRefresh((value) => value + 1);
   }
 
-  return { attributes, setAttributes, attributesError, retryProfile, photo, photoUrl, setPhoto, photoState, retryPhoto };
+  const attributesLoading = signedIn && !attributes && !attributesError;
+  const photoLoading = signedIn && (photoState === 'loading' || Boolean(photo && !photoUrl));
+
+  return { attributes, setAttributes, attributesError, attributesLoading, retryProfile, photo, photoUrl, setPhoto, photoState, photoLoading, retryPhoto };
 }
 
 export type AccountProfile = ReturnType<typeof useAccountProfile>;

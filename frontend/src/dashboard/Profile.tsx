@@ -2,6 +2,8 @@ import { Camera, Check, Clock3, Globe2, LogOut, Mail, MapPin, Pencil, Phone, Tra
 import { useRef, useState, type FormEvent } from 'react';
 import { confirmUserAttribute, deleteUserAttributes, fetchUserAttributes, sendUserAttributeVerificationCode, updateUserAttributes, type FetchUserAttributesOutput } from 'aws-amplify/auth';
 import { deletePhoto, legacyPhotoUrl, photoTypes, savePhoto, type AccountProfile } from './profile-api';
+import { Avatar } from './Avatar';
+import { ProfileLoading } from './Loading';
 
 const profileFields = [
   { key: 'given_name', label: 'First name', required: true, autoComplete: 'given-name', icon: UserRound },
@@ -16,11 +18,6 @@ const defaultTimeZone = 'Asia/Kolkata';
 const timeZones = [defaultTimeZone, ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== defaultTimeZone && zone !== 'Asia/Calcutta')];
 function displayError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
-}
-
-export function Avatar({ src, initials }: { src?: string; initials: string }) {
-  const [failedSource, setFailedSource] = useState<string>();
-  return <span className="avatar" aria-hidden="true">{src && failedSource !== src ? <img src={src} alt="" onError={() => setFailedSource(src)} /> : initials}</span>;
 }
 
 function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountProfile; name: string; initials: string; onSignOut: () => void }) {
@@ -74,7 +71,7 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
       }} />
       <div className="account-identity-row">
         <div className="account-avatar-wrap">
-          <Avatar src={source} initials={initials} />
+          <Avatar src={source} initials={initials} loading={account.photoLoading} />
           <button type="button" className="account-camera" aria-label={source ? 'Change profile photo' : 'Upload profile photo'} title={source ? 'Change profile photo' : 'Upload profile photo'} disabled={busy || account.photoState !== 'ready'} onClick={() => fileInput.current?.click()}><Camera size={19} /></button>
         </div>
         <div className="account-name">
@@ -280,6 +277,8 @@ function ProfileCompleteness({ account }: { account: AccountProfile }) {
 }
 
 export function ProfilePage({ account, name, initials, onSignOut }: { account: AccountProfile; name: string; initials: string; onSignOut?: () => void }) {
+  if (account.attributesLoading) return <ProfileLoading />;
+
   return (
     <section className="account-page content-width" aria-labelledby="profile-heading">
       <div className="account-banner">

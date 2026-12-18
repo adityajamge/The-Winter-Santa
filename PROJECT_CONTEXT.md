@@ -34,7 +34,7 @@ The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyus
 
 | Area | Status |
 | --- | --- |
-| Landing page and React dashboard | Implemented |
+| Landing page and React dashboard | Implemented. Playfair Display headings and Inter interface text use locally bundled variable fonts. Profile and event data use animated loading placeholders, and the profile page is loaded when opened. Verified with simulated delayed responses that the greeting, account name, event counts, and cards go directly from placeholders to their saved values. |
 | Cognito email sign-up, sign-in, and sign-out | Implemented |
 | Registration profile details | Implemented on `piyush-patil`. Live Cognito verification is pending deployment. |
 | API Gateway health route | Implemented; public `GET /api/health` |

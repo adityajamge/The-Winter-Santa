@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
@@ -7,10 +7,13 @@ import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
 import { Wishlist } from './dashboard/Wishlist';
-import { Avatar, ProfilePage } from './dashboard/Profile';
+import { Avatar } from './dashboard/Avatar';
+import { EventSkeletons, ProfileLoading, Skeleton } from './dashboard/Loading';
 import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
 import { eventArtwork, giftIdeas, initialEvents, initialMessages, type DeliveryStage, type Exchange } from './dashboard/model';
+
+const ProfilePage = lazy(() => import('./dashboard/Profile').then((module) => ({ default: module.ProfilePage })));
 
 const titles = {
   create: 'Create Event', events: 'My Events', wishlist: 'My Wishlist',
@@ -46,8 +49,8 @@ const quickActions = [
 
 function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
   return (
-    <article className="event-card">
-      <div className="event-art"><img src={event.image} alt="" width="450" height="450" /></div>
+    <article className="event-card data-reveal">
+      <div className="event-art"><img src={event.image} alt="" width="450" height="450" loading="lazy" decoding="async" /></div>
       <div className="event-card-body">
         <h3 title={event.name}>{event.name}</h3>
         <p><Users size={17} /> {event.participants} {event.participants === 1 ? 'participant' : 'participants'}</p>
@@ -67,6 +70,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const [showingProfile, setShowingProfile] = useState(isProfileRoute);
   const [events, setEvents] = useState<Exchange[]>(() => signedIn ? [] : initialEvents);
   const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>(signedIn ? 'loading' : 'ready');
+  const [eventsLoaded, setEventsLoaded] = useState(!signedIn);
   const [eventsRefresh, setEventsRefresh] = useState(0);
   const [messages, setMessages] = useState(initialMessages);
   const [unread, setUnread] = useState(initialMessages.length);
@@ -127,6 +131,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
       for (const id of [...loadedIds, ...inaccessible]) if (id) pendingIndex.current.delete(id);
       const stillPending = new Set(pendingIndex.current);
       setEvents((current) => [...current.filter((exchange) => stillPending.has(exchange.id)).map((event) => verified.get(event.id) ?? event), ...saved]);
+      setEventsLoaded(true);
       setEventsStatus('ready');
     }).catch(() => {
       if (!request.signal.aborted) setEventsStatus('error');
@@ -221,12 +226,15 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const scheduledEvents = events.filter((event) => event.status === 'scheduled');
   const hasUnreadNotifications = notificationUnread && scheduledEvents.length > 0;
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
-  const fullName = [account.attributes?.given_name, account.attributes?.family_name].filter(Boolean).join(' ');
-  const profileName = onSignOut ? fullName || account.attributes?.email || email || 'Your account' : 'Aditya Jamge';
-  const profileInitials = onSignOut ? (fullName ? fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('') : profileName.slice(0, 2)).toUpperCase() : 'AJ';
+  const fullName = [account.attributes?.given_name?.trim(), account.attributes?.family_name?.trim()].filter(Boolean).join(' ') || account.attributes?.name?.trim();
+  const firstName = signedIn ? account.attributes?.given_name?.trim() || fullName?.split(/\s+/)[0] || 'Friend' : 'Aditya';
+  const profileName = signedIn ? fullName || (account.attributes ? account.attributes.email || email : undefined) || 'Your account' : 'Aditya Jamge';
+  const profileInitials = signedIn ? (fullName ? fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('') : 'WS').toUpperCase() : 'AJ';
   const profilePhoto = account.photoUrl ?? legacyPhotoUrl(account.attributes?.picture);
+  const initialEventsLoading = eventsStatus === 'loading' && !eventsLoaded;
+  const eventsListLoading = eventsStatus === 'loading' && (!eventsLoaded || events.length === 0);
   const eventsFeedback = eventsStatus === 'loading' ? (
-    <p className="events-feedback" role="status">Loading your events…</p>
+    <p className="visually-hidden" role="status">Loading your events…</p>
   ) : eventsStatus === 'error' ? (
     <div className="events-feedback">
       <p role="alert">Could not load your events.</p>
@@ -236,9 +244,9 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     <p className="events-feedback">Create an event to get started.</p>
   ) : null;
   const stats = [
-    { label: 'Total Events', icon: Gift, value: events.length },
-    { label: 'Friends Involved', icon: UserRoundPlus, value: events.reduce((count, event) => count + event.participants, 0) },
-    { label: 'Scheduled Events', icon: CalendarDays, value: scheduledEvents.length },
+    { label: 'Total Events', icon: Gift, value: eventsLoaded ? events.length : undefined },
+    { label: 'Friends Involved', icon: UserRoundPlus, value: eventsLoaded ? events.reduce((count, event) => count + event.participants, 0) : undefined },
+    { label: 'Scheduled Events', icon: CalendarDays, value: eventsLoaded ? scheduledEvents.length : undefined },
     { label: 'AI Suggestions', icon: Sparkle, value: giftIdeas.length },
   ];
 
@@ -272,16 +280,16 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
               <button type="button" className="notification-button" aria-label={hasUnreadNotifications ? 'Notifications, unread draws' : 'Notifications'} onClick={() => openPanel('notifications')}>
                 <span><Bell size={27} />{hasUnreadNotifications && <small aria-hidden="true">{scheduledEvents.length}</small>}</span>
               </button>
-              <a href={profileRoute} className="profile-button" onClick={(event) => followPage(event, profileRoute)}>
-                <Avatar src={profilePhoto} initials={profileInitials} />
-                <span className="profile-button-label">{profileName}</span>
+              <a href={profileRoute} className="profile-button" aria-label={account.attributesLoading ? 'My Profile, loading account details' : `My Profile, ${profileName}`} onClick={(event) => followPage(event, profileRoute)}>
+                <Avatar src={profilePhoto} initials={profileInitials} loading={account.attributesLoading || account.photoLoading} />
+                <span className="profile-button-label">{account.attributesLoading ? <Skeleton className="profile-name-skeleton" /> : <span className="data-reveal">{profileName}</span>}</span>
                 <ChevronDown size={17} />
               </a>
             </div>
           </header>
           {!showingProfile && <div className="hero-copy content-width">
             <p className="hero-eyebrow">Welcome back,</p>
-            <h1 id="welcome-heading">{onSignOut ? account.attributes?.given_name || 'Santa' : 'Aditya'}! <span aria-hidden="true">👋</span></h1>
+            <h1 id="welcome-heading" aria-busy={account.attributesLoading}>{account.attributesLoading ? <><Skeleton className="greeting-skeleton" /><span className="visually-hidden">Loading your name…</span></> : <span className="data-reveal">{firstName}!</span>}</h1>
             <p className="hero-description">Bring your friends together and make<br className="hero-line-break" /> gifting more meaningful this winter.</p>
             <div className="hero-actions">
               <button type="button" className="button button-primary" onClick={() => openPanel('create')}><Plus size={26} /> Create Event</button>
@@ -290,16 +298,16 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
           </div>}
         </section>
 
-        {showingProfile ? <ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} /> : <div className="dashboard-content content-width">
+        {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} /></Suspense> : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">
-            <dl className="stats-card">
+            <dl className="stats-card" aria-busy={initialEventsLoading}>
               <Snowflake className="frost frost-top" aria-hidden="true" />
               <Snowflake className="frost frost-bottom" aria-hidden="true" />
               {stats.map(({ label, icon: Icon, value }) => (
                 <div className="stat" key={label}>
                   <Icon aria-hidden="true" />
                   <dt>{label}</dt>
-                  <dd>{value}</dd>
+                  <dd>{value === undefined ? initialEventsLoading ? <><Skeleton className="stat-value-skeleton" /><span className="visually-hidden">Loading</span></> : <span aria-label="Unavailable">—</span> : <span className="data-reveal">{value}</span>}</dd>
                 </div>
               ))}
             </dl>
@@ -318,7 +326,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
               <button type="button" className="text-button" onClick={() => openPanel('events')}>View All <ArrowRight size={18} /></button>
             </header>
             {eventsFeedback}
-            {events.length > 0 && <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>}
+            {eventsListLoading ? <EventSkeletons /> : events.length > 0 && <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>}
           </section>
 
           <section className="dashboard-section" aria-labelledby="actions-heading">
@@ -333,7 +341,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
       {panel && panelTitle && (
         <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
           {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
-          {panel.view === 'events' && <>{eventsFeedback}{events.length > 0 && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}</>}
+          {panel.view === 'events' && <>{eventsFeedback}{eventsListLoading ? <EventSkeletons list /> : events.length > 0 && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}</>}
           {panel.view === 'event' && selectedEvent && (
             <EventDetails
               exchange={selectedEvent}
