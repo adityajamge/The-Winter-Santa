@@ -3,11 +3,12 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
-import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel } from './dashboard/Panels';
+import { Concierge, CreateEvent, EventDetails, Messages, Notifications, Panel } from './dashboard/Panels';
 import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
-import { Wishlist } from './dashboard/Wishlist';
+import { WishlistPage } from './dashboard/Wishlist';
+import { MyEventsPage } from './dashboard/MyEvents';
 import { AccountMenu } from './dashboard/AccountMenu';
 import { EventSkeletons, ProfileLoading, Skeleton } from './dashboard/Loading';
 import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
@@ -23,13 +24,22 @@ const titles = {
 };
 
 type PanelView = keyof typeof titles | 'event';
-type PanelState = { view: PanelView; id?: string };
+type PanelState = { view: Exclude<PanelView, 'profile' | 'events' | 'wishlist'>; id?: string };
 
 const dashboardRoute = '/app/dashboard';
 const profileRoute = '/app/profile';
+const eventsRoute = '/app/my-events';
+const wishlistRoute = '/app/wishlist';
+const pageRoutes = { events: eventsRoute, wishlist: wishlistRoute, profile: profileRoute } as const;
+type AppRoute = typeof dashboardRoute | typeof profileRoute | typeof eventsRoute | typeof wishlistRoute;
 
-function isProfileRoute() {
-  return window.location.pathname.replace(/\/$/, '').replace(/\.html$/, '') === profileRoute;
+function currentAppRoute(): AppRoute {
+  const path = window.location.pathname.replace(/\/$/, '').replace(/\.html$/, '');
+  return path === profileRoute || path === eventsRoute || path === wishlistRoute ? path : dashboardRoute;
+}
+
+function wishlistEventFromUrl() {
+  return currentAppRoute() === wishlistRoute ? new URLSearchParams(window.location.search).get('event') ?? undefined : undefined;
 }
 
 const navigation = [
@@ -68,7 +78,10 @@ function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
 export default function App({ email, onSignOut, signingOut = false }: { email?: string; onSignOut?: () => void; signingOut?: boolean }) {
   const signedIn = Boolean(onSignOut);
   const account = useAccountProfile(signedIn);
-  const [showingProfile, setShowingProfile] = useState(isProfileRoute);
+  const [route, setRoute] = useState(currentAppRoute);
+  const [wishlistEventId, setWishlistEventId] = useState(wishlistEventFromUrl);
+  const showingProfile = route === profileRoute;
+  const showingDashboard = route === dashboardRoute;
   const [events, setEvents] = useState<Exchange[]>(() => signedIn ? [] : initialEvents);
   const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>(signedIn ? 'loading' : 'ready');
   const [eventsLoaded, setEventsLoaded] = useState(!signedIn);
@@ -91,7 +104,8 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
   useEffect(() => {
     function onHistoryChange() {
-      setShowingProfile(isProfileRoute());
+      setRoute(currentAppRoute());
+      setWishlistEventId(wishlistEventFromUrl());
       setPanel(undefined);
       setMenuOpen(false);
     }
@@ -100,8 +114,9 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   }, []);
 
   useEffect(() => {
-    document.title = `${showingProfile ? 'My Profile' : 'Dashboard'} | The Winter Santa`;
-  }, [showingProfile]);
+    const title = route === profileRoute ? 'My Profile' : route === eventsRoute ? 'My Events' : route === wishlistRoute ? 'Wishlist' : 'Dashboard';
+    document.title = `${title} | The Winter Santa`;
+  }, [route]);
 
   useEffect(() => {
     if (menuOpen) dashboardLink.current?.focus();
@@ -148,13 +163,16 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   useEffect(() => {
     const eventId = new URLSearchParams(window.location.search).get('event');
     if (!signedIn || !eventId) return;
+    const initialRoute = currentAppRoute();
 
     const request = new AbortController();
     loadEvent(eventId, request.signal).then((event) => {
       if (request.signal.aborted) return;
       pendingIndex.current.add(event.id);
       setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)]);
-      setPanel({ view: 'event', id: event.id });
+      if (initialRoute !== wishlistRoute && currentAppRoute() === initialRoute && new URLSearchParams(window.location.search).get('event') === eventId) {
+        setPanel({ view: 'event', id: event.id });
+      }
     }).catch((error: Error) => {
       if (!request.signal.aborted) setNotice(error.message);
     });
@@ -171,15 +189,18 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     refreshEvents();
   }
 
-  function navigatePage(route: typeof dashboardRoute | typeof profileRoute) {
-    if (window.location.pathname !== route) window.history.pushState(null, '', route);
-    setShowingProfile(route === profileRoute);
+  function navigatePage(nextRoute: AppRoute, eventId?: string) {
+    const target = nextRoute === wishlistRoute && eventId ? `${nextRoute}?${new URLSearchParams({ event: eventId })}` : nextRoute;
+    if (window.location.pathname + window.location.search + window.location.hash !== target) window.history.pushState(null, '', target);
+    setRoute(nextRoute);
+    setWishlistEventId(nextRoute === wishlistRoute ? eventId : undefined);
     setPanel(undefined);
     setMenuOpen(false);
+    if (signedIn && eventsStatus !== 'loading' && (nextRoute === eventsRoute || nextRoute === wishlistRoute) && route !== nextRoute) refreshEvents();
     window.scrollTo(0, 0);
   }
 
-  function followPage(event: MouseEvent<HTMLAnchorElement>, route: typeof dashboardRoute | typeof profileRoute) {
+  function followPage(event: MouseEvent<HTMLAnchorElement>, route: AppRoute) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigatePage(route);
@@ -187,15 +208,25 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
   function openPanel(view: PanelView, id?: string) {
     setMenuOpen(false);
-    if (view === 'profile') {
-      navigatePage(profileRoute);
+    if (view === 'profile' || view === 'events' || view === 'wishlist') {
+      navigatePage(pageRoutes[view], id);
       return;
     }
     if (showingProfile && view !== 'notifications') navigatePage(dashboardRoute);
     if (view === 'notifications') setNotificationUnread(false);
     if (view === 'messages') setUnread(0);
-    if (signedIn && eventsStatus !== 'loading' && (view === 'events' || view === 'event' || view === 'invite' || view === 'wishlist')) refreshEvents();
+    if (signedIn && eventsStatus !== 'loading' && (view === 'event' || view === 'invite')) refreshEvents();
     setPanel({ view, id });
+  }
+
+  function selectWishlistEvent(id: string) {
+    setWishlistEventId(id);
+    window.history.replaceState(null, '', `${wishlistRoute}?${new URLSearchParams({ event: id })}`);
+  }
+
+  function viewWishlistEvent(id: string) {
+    navigatePage(eventsRoute);
+    setPanel({ view: 'event', id });
   }
 
   function closeMenu() {
@@ -251,8 +282,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     </div>
   ) : eventsStatus === 'loading' ? (
     <p className="visually-hidden" role="status">Loading your events…</p>
-  ) : events.length === 0 ? (
-    <p className="events-feedback">Create an event to get started.</p>
   ) : null;
   const stats = [
     { label: 'Total Events', icon: Gift, value: eventsLoaded ? events.length : undefined },
@@ -272,9 +301,9 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         </a>
         <div className="brand-ornament" aria-hidden="true"><i /><Snowflake size={25} /><i /></div>
         <nav className="sidebar-nav" aria-label="Dashboard navigation">
-          <ButtonLink href={dashboardRoute} ref={dashboardLink} className={`nav-link${showingProfile ? '' : ' nav-active'}`} aria-current={showingProfile ? undefined : 'page'} onClick={(event) => followPage(event, dashboardRoute)}><House /><span>Home</span></ButtonLink>
-          {navigation.map(({ view, label, icon: Icon }) => view === 'profile' ? (
-            <ButtonLink key={view} href={profileRoute} className={`nav-link nav-profile${showingProfile ? ' nav-active' : ''}`} aria-current={showingProfile ? 'page' : undefined} onClick={(event) => followPage(event, profileRoute)}><Icon /><span>{label}</span></ButtonLink>
+          <ButtonLink href={dashboardRoute} ref={dashboardLink} className={`nav-link${showingDashboard ? ' nav-active' : ''}`} aria-current={showingDashboard ? 'page' : undefined} onClick={(event) => followPage(event, dashboardRoute)}><House /><span>Home</span></ButtonLink>
+          {navigation.map(({ view, label, icon: Icon }) => view === 'profile' || view === 'events' || view === 'wishlist' ? (
+            <ButtonLink key={view} href={pageRoutes[view]} className={`nav-link nav-${view}${route === pageRoutes[view] ? ' nav-active' : ''}`} aria-current={route === pageRoutes[view] ? 'page' : undefined} onClick={(event) => followPage(event, pageRoutes[view])}><Icon /><span>{label}</span></ButtonLink>
           ) : (
             <Button type="button" key={view} onClick={() => openPanel(view)} className={`nav-link nav-${view}`}>
               <Icon /><span>{label}</span>{view === 'messages' && unread > 0 && <span className="nav-count" aria-label={`${unread} unread`}>{unread}</span>}
@@ -283,8 +312,8 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         </nav>
       </aside>
 
-      <main className={`dashboard-main${showingProfile ? ' profile-page-active' : ''}`} id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
-        <section className={`hero${showingProfile ? ' profile-hero' : ''}`} aria-labelledby={showingProfile ? 'profile-heading' : 'welcome-heading'}>
+      <main className={`dashboard-main${showingDashboard ? '' : ' workspace-page-active'}`} id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
+        <section className={`hero${showingDashboard ? '' : ' workspace-hero'}`} aria-labelledby={showingDashboard ? 'welcome-heading' : showingProfile ? 'profile-heading' : route === eventsRoute ? 'my-events-heading' : 'wishlist-heading'}>
           <header className="dashboard-topbar">
             <Button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></Button>
             <div className="topbar-actions">
@@ -294,7 +323,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               <AccountMenu name={profileName} initials={profileInitials} photo={profilePhoto} nameLoading={account.attributesLoading} photoLoading={account.photoLoading} profileHref={profileRoute} onProfileClick={(event) => followPage(event, profileRoute)} onSignOut={onSignOut} signingOut={signingOut} />
             </div>
           </header>
-          {!showingProfile && <div className="hero-copy content-width">
+          {showingDashboard && <div className="hero-copy content-width">
             <p className="hero-eyebrow">Welcome back,</p>
             <h1 id="welcome-heading" aria-busy={account.attributesLoading}>{account.attributesLoading ? <><Skeleton className="greeting-skeleton" /><span className="visually-hidden">Loading your name…</span></> : <span className="data-reveal">{firstName}!</span>}</h1>
             <p className="hero-description">Bring your friends together and make<br className="hero-line-break" /> gifting more meaningful this winter.</p>
@@ -305,7 +334,10 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
           </div>}
         </section>
 
-        {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense> : <div className="dashboard-content content-width">
+        {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense>
+          : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} canInvite={inviteableEvents.length > 0} onCreate={() => openPanel('create')} onInvite={() => openPanel('invite')} onView={(id) => openPanel('event', id)} />
+          : route === wishlistRoute ? <WishlistPage events={signedIn ? events : []} loading={signedIn && eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} selectedId={wishlistEventId} onSelect={selectWishlistEvent} onViewEvent={viewWishlistEvent} onBrowseEvents={(event) => followPage(event, eventsRoute)} />
+          : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">
             <dl className="stats-card" aria-busy={initialEventsLoading}>
               <Snowflake className="frost frost-top" aria-hidden="true" />
@@ -330,15 +362,18 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
           <section className="dashboard-section events-section" aria-labelledby="events-heading">
             <header className="section-heading">
               <h2 id="events-heading"><CalendarDays aria-hidden="true" /> Your Events</h2>
-              <Button type="button" className="text-button" onClick={() => openPanel('events')}>View All <ArrowRight size={18} /></Button>
+              <ButtonLink href={eventsRoute} className="text-button" onClick={(event) => followPage(event, eventsRoute)}>View All <ArrowRight size={18} /></ButtonLink>
             </header>
             {eventsFeedback}
+            {eventsStatus === 'ready' && events.length === 0 && <p className="events-feedback">Create an event to get started.</p>}
             {eventsListLoading ? <EventSkeletons /> : events.length > 0 && <div className="events-grid">{events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} onView={() => openPanel('event', event.id)} />)}</div>}
           </section>
 
           <section className="dashboard-section" aria-labelledby="actions-heading">
             <header className="section-heading"><h2 id="actions-heading"><Sparkles aria-hidden="true" /> Quick Actions</h2></header>
-            <div className="quick-grid">{quickActions.map(({ view, label, icon: Icon }) => (
+            <div className="quick-grid">{quickActions.map(({ view, label, icon: Icon }) => view === 'events' || view === 'wishlist' ? (
+              <ButtonLink className="quick-action" key={view} href={pageRoutes[view]} onClick={(event) => followPage(event, pageRoutes[view])}><Icon aria-hidden="true" /><span>{label}</span></ButtonLink>
+            ) : (
               <Button type="button" className="quick-action" key={view} onClick={() => openPanel(view)}><Icon aria-hidden="true" /><span>{label}</span></Button>
             ))}</div>
           </section>
@@ -348,7 +383,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       {panel && panelTitle && (
         <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
           {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
-          {panel.view === 'events' && <>{eventsFeedback}{eventsListLoading ? <EventSkeletons list /> : events.length > 0 && <EventList exchanges={events} onView={(id) => openPanel('event', id)} />}</>}
           {panel.view === 'event' && selectedEvent && (
             <EventDetails
               exchange={selectedEvent}
@@ -360,7 +394,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined}
             />
           )}
-          {panel.view === 'wishlist' && <Wishlist events={signedIn ? events : []} initialId={panel.id} onViewEvent={(id) => openPanel('event', id)} />}
           {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}

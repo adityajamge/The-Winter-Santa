@@ -1,12 +1,21 @@
 import { Button, ButtonLink } from '../components/Button';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { ArrowRight, CalendarDays, Gift, Heart, LockKeyhole } from 'lucide-react';
 import { hasWishlistContent, wishlistLimits, wishlistPreferenceLevels, type WishlistDraft, type WishlistItem, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { EventsApiError, loadWishlist, saveWishlist, setWishlistReadiness } from './events-api';
 import { formatBudget, type Exchange } from './model';
+import { Skeleton } from './Loading';
+import { EventStatusBadge } from './Lifecycle';
 
 const estimatedPrice = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const preferenceLabels = { high: 'High', medium: 'Medium', low: 'Low' };
 type WishlistAction = 'readiness' | 'item' | 'preferences' | `delete:${string}`;
+
+function WishlistLoading({ message }: { message: string }) {
+  return <div className="wishlist-editor-grid" aria-busy="true"><p className="visually-hidden" role="status">{message}</p>{Array.from({ length: 2 }, (_, index) => (
+    <div className="workspace-card wishlist-loading-card" key={index} aria-hidden="true"><Skeleton className="wishlist-skeleton-title" /><Skeleton className="wishlist-skeleton-field" /><Skeleton className="wishlist-skeleton-field" /><Skeleton className="wishlist-skeleton-button" /></div>
+  ))}</div>;
+}
 
 function WishlistEditor({ event }: { event: Exchange }) {
   const [wishlist, setWishlist] = useState<WishlistView>();
@@ -75,8 +84,8 @@ function WishlistEditor({ event }: { event: Exchange }) {
     setPrice(item ? String(item.estimatedPrice) : '');
   }
 
-  if (checking && !wishlist && !error) return <p role="status" className="field-hint">Loading your private wishlist…</p>;
-  if (!wishlist) return <div className="panel-stack"><p className="form-error" role="alert">{error}</p><Button type="button" className="text-button" loading={checking} loadingLabel="Reloading wishlist" onClick={reload}>Try again</Button></div>;
+  if (checking && !wishlist && !error) return <WishlistLoading message="Loading your private wishlist…" />;
+  if (!wishlist) return <div className="workspace-card panel-stack"><p className="form-error" role="alert">{error}</p><Button type="button" className="text-button panel-submit" loading={checking} loadingLabel="Reloading wishlist" onClick={reload}>Try again</Button></div>;
 
   const { revision, budget, canEdit, ready, ...draft } = wishlist;
   const disabled = saving || checking || retry;
@@ -125,27 +134,29 @@ function WishlistEditor({ event }: { event: Exchange }) {
   }
 
   return (
-    <div className="panel-stack" aria-busy={saving}>
-      <p className="panel-note">Event budget <strong>{formatBudget(budget)}</strong> · Private wishlist</p>
+    <div className="wishlist-editor panel-stack" aria-busy={saving}>
+      <div className="workspace-card wishlist-overview">
+        <div className="wishlist-budget"><span className="workspace-section-icon"><LockKeyhole size={24} /></span><div><p>Private wishlist · Event budget</p><strong>{formatBudget(budget)}</strong></div></div>
+        <section className="wishlist-readiness" aria-label="Readiness">
+          <div><h3 className={`wishlist-ready-status${ready ? ' wishlist-ready' : ''}`}>{ready ? 'Ready for the draw' : 'Pending readiness'}</h3>
+          <p className="field-hint">{hasWishlistContent(draft) ? 'Readiness is optional for the draw.' : 'Add an item or gift preferences before marking yourself ready.'}</p></div>
+          {canEdit && (
+            <Button type="button" className="button button-secondary button-small" disabled={disabled || (!ready && !hasWishlistContent(draft))} loading={savingAction === 'readiness'} loadingLabel="Updating readiness"
+              onClick={() => void mutate('readiness', () => setWishlistReadiness(event.id, revision, !ready), ready ? 'Readiness undone.' : 'You are marked ready.')}>
+              {ready ? 'Undo Readiness' : 'Mark Ready'}
+            </Button>
+          )}
+        </section>
+      </div>
       {!canEdit && <p className="field-hint">This event’s wishlist and readiness are read-only.</p>}
       {saving && <p role="status" className="field-hint">Saving your wishlist…</p>}
       {feedback && <p role="status" className="field-hint">{feedback}</p>}
       {error && <p role="alert" className="form-error">{error}</p>}
       {retry && <Button type="button" className="text-button" loading={checking} loadingLabel="Reloading wishlist" onClick={reload}>Reload Wishlist</Button>}
 
-      <section className="panel-section" aria-label="Readiness">
-        <h3>{ready ? 'Ready' : 'Pending'}</h3>
-        <p>{hasWishlistContent(draft) ? 'Readiness is optional for the draw.' : 'Add an item or save gift preferences before marking yourself ready.'}</p>
-        {canEdit && (
-          <Button type="button" className="button button-secondary button-small" disabled={disabled || (!ready && !hasWishlistContent(draft))} loading={savingAction === 'readiness'} loadingLabel="Updating readiness"
-            onClick={() => void mutate('readiness', () => setWishlistReadiness(event.id, revision, !ready), ready ? 'Readiness undone.' : 'You are marked ready.')}>
-            {ready ? 'Undo Readiness' : 'Mark Ready'}
-          </Button>
-        )}
-      </section>
-
-      <section className="panel-section" aria-label="Wishlist items">
-        <h3>Wishlist items</h3>
+      <div className="wishlist-editor-grid">
+      <section className="workspace-card panel-section wishlist-items-card" aria-label="Wishlist items">
+        <header className="wishlist-card-heading"><h2><Gift size={22} /> Wishlist items</h2><span className="workspace-count">{draft.items.length} {draft.items.length === 1 ? 'item' : 'items'}</span></header>
         {!draft.items.length && <p>Your wishlist has no items yet.</p>}
         <ul className="panel-list wishlist-items">{draft.items.map((item) => (
           <li key={item.id}>
@@ -163,7 +174,8 @@ function WishlistEditor({ event }: { event: Exchange }) {
           </li>
         ))}</ul>
         {canEdit && (editing || draft.items.length < wishlistLimits.items) && (
-          <form className="panel-form" key={editing?.id ?? 'new'} aria-label={editing ? 'Edit wishlist item' : 'Add wishlist item'} onSubmit={submitItem}>
+          <form className="panel-form wishlist-add-form" key={editing?.id ?? 'new'} aria-label={editing ? 'Edit wishlist item' : 'Add wishlist item'} onSubmit={submitItem}>
+            <h3>{editing ? 'Edit wishlist item' : 'Add a gift idea'}</h3>
             <label>Item name<input ref={itemName} name="name" defaultValue={editing?.name} placeholder="e.g. A cozy mystery novel" maxLength={wishlistLimits.name} pattern=".*\S.*" required disabled={disabled} /></label>
             <label>Description<textarea name="description" rows={2} maxLength={wishlistLimits.description} defaultValue={editing?.description} disabled={disabled} /></label>
             <div className="form-grid">
@@ -181,8 +193,8 @@ function WishlistEditor({ event }: { event: Exchange }) {
         {canEdit && !editing && draft.items.length >= wishlistLimits.items && <p>You have reached the {wishlistLimits.items}-item limit.</p>}
       </section>
 
-      <section className="panel-section" aria-label="Gift preferences">
-        <h3>Gift preferences</h3>
+      <section className="workspace-card panel-section wishlist-preferences-card" aria-label="Gift preferences">
+        <header className="wishlist-card-heading"><h2><Heart size={22} /> Gift preferences</h2></header>
         {canEdit ? (
           <form className="panel-form" aria-label="Gift preferences" onSubmit={submitPreferences}>
             <label>General gift preferences<textarea name="preferences" rows={2} maxLength={wishlistLimits.note} defaultValue={draft.preferences} disabled={disabled} /></label>
@@ -196,24 +208,42 @@ function WishlistEditor({ event }: { event: Exchange }) {
           <div><dt>Items to avoid</dt><dd>{draft.avoid || 'None added'}</dd></div>
         </dl>}
       </section>
+      </div>
     </div>
   );
 }
 
-export function Wishlist({ events, initialId, onViewEvent }: { events: Exchange[]; initialId?: string; onViewEvent: (id: string) => void }) {
-  const [id, setId] = useState(initialId ?? events[0]?.id);
-  const event = events.find((item) => item.id === (id ?? events[0]?.id));
-  if (!events.length) return <p className="field-hint">Join or create an event to start a private wishlist.</p>;
+type WishlistPageProps = {
+  events: Exchange[];
+  loading: boolean;
+  loaded: boolean;
+  feedback: ReactNode;
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  onViewEvent: (id: string) => void;
+  onBrowseEvents: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
+
+export function WishlistPage({ events, loading, loaded, feedback, selectedId, onSelect, onViewEvent, onBrowseEvents }: WishlistPageProps) {
+  const event = events.find((item) => item.id === (selectedId ?? events[0]?.id));
   return (
-    <div className="panel-stack">
-      <label className="panel-label">Event<select value={event?.id ?? ''} onChange={(change) => setId(change.target.value)}>
-        {!event && <option value="" disabled>Choose an event</option>}
-        {events.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
-      {event && <>
-        <Button type="button" className="text-button panel-submit" onClick={() => onViewEvent(event.id)}>Back to Event</Button>
-        <WishlistEditor key={event.id} event={event} />
-      </>}
-    </div>
+    <section className="workspace-page wishlist-page content-width" aria-labelledby="wishlist-heading">
+      <header className="workspace-header"><div><h1 id="wishlist-heading">My Wishlist</h1><p>Save private gift ideas and preferences for each of your exchanges.</p></div><ButtonLink className="button button-secondary" href="/app/my-events" onClick={onBrowseEvents}><CalendarDays size={20} /> My Events</ButtonLink></header>
+      {feedback}
+      {loading ? <WishlistLoading message="Loading your events…" /> : events.length > 0 ? (
+        <div className="panel-stack">
+          <div className="workspace-card wishlist-event-picker">
+            <label className="panel-label">Choose an event
+              <select value={event?.id ?? ''} onChange={(change) => onSelect(change.target.value)}>
+                {!event && <option value="" disabled>Choose an event</option>}
+                {events.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            {event && <div className="wishlist-event-actions"><EventStatusBadge status={event.status} /><Button type="button" className="text-button" onClick={() => onViewEvent(event.id)}>View Event <ArrowRight size={17} /></Button></div>}
+          </div>
+          {event ? <WishlistEditor key={event.id} event={event} /> : <p className="field-hint">Select an event to open its wishlist.</p>}
+        </div>
+      ) : loaded && <div className="workspace-card workspace-empty"><span className="workspace-empty-icon"><Heart size={31} /></span><h2>No wishlists yet</h2><p>Join or create an event to start a private wishlist.</p><ButtonLink className="button button-primary" href="/app/my-events" onClick={onBrowseEvents}>Go to My Events <ArrowRight size={18} /></ButtonLink></div>}
+    </section>
   );
 }
