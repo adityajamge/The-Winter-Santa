@@ -13,6 +13,8 @@ export default defineConfig({
       input: {
         landing: resolve(import.meta.dirname, 'index.html'),
         dashboard: resolve(import.meta.dirname, 'dashboard.html'),
+        appDashboard: resolve(import.meta.dirname, 'app/dashboard.html'),
+        appProfile: resolve(import.meta.dirname, 'app/profile.html'),
         invite: resolve(import.meta.dirname, 'invite.html'),
       },
     },

@@ -20,7 +20,6 @@ export function RegistrationFormFields() {
   return (
     <>
       <Authenticator.SignUp.FormFields />
-      <TextField label="Profile picture URL (optional)" name="picture" type="url" placeholder="https://example.com/photo.jpg" />
       <TextField label="City (optional)" name="custom:city" autoComplete="address-level2" />
       <TextField label="Country (optional)" name="custom:country" autoComplete="country-name" />
       <SelectField label="Time zone (optional)" name="zoneinfo" defaultValue={defaultTimeZone}>

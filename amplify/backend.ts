@@ -8,8 +8,15 @@ import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembers
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
+import { storage } from './storage/resource.ts';
 
-const backend = defineBackend({ auth, apiFunction });
+const backend = defineBackend({ auth, apiFunction, storage });
+backend.storage.resources.cfnResources.cfnBucket.publicAccessBlockConfiguration = {
+  blockPublicAcls: true,
+  blockPublicPolicy: true,
+  ignorePublicAcls: true,
+  restrictPublicBuckets: true,
+};
 const { cfnIdentityPool } = backend.auth.resources.cfnResources;
 cfnIdentityPool.allowUnauthenticatedIdentities = false;
 

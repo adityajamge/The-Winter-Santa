@@ -22,6 +22,7 @@ Add each new AWS service to the list below as part of the change that introduces
 3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. The health check and token-based invitation preview are public. Event reads and writes, invitation management, joining, participant management, lifecycle, wishlists, and readiness require a Cognito access token.
 4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for health, events, invitations, participants, lifecycle, private wishlists, and readiness. It derives the organizer or participant identity from Cognito. The existing `winter-santa-validate-registration` function verifies names and picture URLs before sign-up. The feature changes on `piyush-patil` await live verification.
 5. **Amazon DynamoDB** stores events, registration state, invitation lookups, memberships, and private wishlists in the existing on-demand table. `EventsByOwner` indexes organized and active joined events. The participant change defines `MembersByEvent` on the same table. The API Lambda uses scoped item access, conditional writes, transactions, and queries. Hosted branch stacks retain the table on deletion.
+6. **Amazon S3** stores profile photos in a private bucket defined by Amplify Storage (`winterSantaProfilePhotos`). The Cognito Identity Pool grants signed-in users read, write, and delete access to their own photo folder only. Public access is blocked and the hosted bucket is retained on deletion. The resource is defined on `aditya-jamge` and awaits deployment and live verification.
 
 ### Deployment setup
 
@@ -43,16 +44,23 @@ The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyus
 | Event lifecycle management | Implemented on `piyush-patil`. Production build, DynamoDB Local integration, and mobile Chrome regression passed. Draw activation belongs to the upcoming draw module. |
 | Private wishlists and readiness | Implemented on `piyush-patil`. Production build, DynamoDB Local and authorization tests, and mobile Chrome regression passed. Assigned Santa access awaits the draw module. |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
-| GitHub main branch | Code pushed; latest integration commit is `81d2c18` |
+| GitHub main branch | Piyush's 11 commits merged and pushed as `30c141d`. Full build and both DynamoDB Local integration suites passed. |
+| Editable profile and S3 photo uploads | Implemented on `aditya-jamge`. Production build, desktop and mobile layout checks with sample data, direct route responses, and browser Back/Forward navigation passed. Live AWS verification is pending. |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
 
 ### User registration
 
-The dashboard sign-up form requires first name, last name, email, password, and matching password confirmation. Phone number, profile picture URL, city, country, and time zone are optional. The form defaults to India Standard Time (`Asia/Kolkata`) and lets users select another time zone. The phone input defaults to the `+91` dialing code and supports other countries.
+The dashboard sign-up form requires first name, last name, email, password, and matching password confirmation. Phone number, city, country, and time zone are optional. The form defaults to India Standard Time (`Asia/Kolkata`) and lets users select another time zone. The phone input defaults to the `+91` dialing code and supports other countries. Users upload their photo in Profile after sign-in.
 
 Cognito stores names, phone number, picture URL, and time zone as standard attributes and stores city and country as `custom:city` and `custom:country`. Password confirmation stays in the form. A pre-sign-up Lambda enforces nonblank names and validates the picture URL for new self-service registrations. This keeps the existing user pool schema requirements in place so earlier accounts can continue to sign in without adding names. Email verification remains the confirmation step.
 
 The frontend production build and the backend and Amplify TypeScript checks passed locally. Local verification also covered the pre-sign-up Lambda and a browser test with mocked Cognito responses. The browser test checked registration with and without optional profile fields, time zone selection, password matching, and the email confirmation screen.
+
+### Editable account profile and photo storage
+
+The Profile navigation item opens `/app/profile` with a full winter landscape behind the profile header, profile photo, verification status, personal information card, and a completeness checklist based on the user's saved information. The existing `/dashboard` and new `/app/dashboard` both open the dashboard. All three paths serve their own HTML entry while sharing the same React app and Cognito session. The user selects Edit profile to change their name, email, phone, city, country, or time zone. Personal details load from Cognito and the user saves changes with Cognito's user-attribute API. If Cognito requests verification of an updated email address or phone number, the page supports confirming and resending its code. The top navigation and dashboard greeting use the saved name and photo, and Profile includes sign-out.
+
+Photos are uploaded directly to Amazon S3 with temporary credentials from the Cognito Identity Pool and Amplify Storage. The photo object has the key `profile-photos/<Cognito-identity-id>/avatar`; replacing it writes the same key and removing it deletes the object. The browser accepts JPG, PNG and WebP files up to 5 MB. Previously saved external picture URLs remain supported for older accounts; new photos are uploaded to S3. A local frontend needs a freshly downloaded `amplify_outputs.json` from the deployed backend with the storage configuration included.
 
 ### DynamoDB table and fields
 

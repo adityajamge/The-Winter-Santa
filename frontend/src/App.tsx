@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, LogOut, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel } from './dashboard/Panels';
@@ -7,6 +7,8 @@ import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
 import { Wishlist } from './dashboard/Wishlist';
+import { Avatar, ProfilePage } from './dashboard/Profile';
+import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
 import { eventArtwork, giftIdeas, initialEvents, initialMessages, type DeliveryStage, type Exchange } from './dashboard/model';
 
@@ -18,6 +20,13 @@ const titles = {
 
 type PanelView = keyof typeof titles | 'event';
 type PanelState = { view: PanelView; id?: string };
+
+const dashboardRoute = '/app/dashboard';
+const profileRoute = '/app/profile';
+
+function isProfileRoute() {
+  return window.location.pathname.replace(/\/$/, '').replace(/\.html$/, '') === profileRoute;
+}
 
 const navigation = [
   { view: 'events', label: 'My Events', icon: CalendarDays },
@@ -54,6 +63,8 @@ function EventCard({ event, onView }: { event: Exchange; onView: () => void }) {
 
 export default function App({ email, onSignOut }: { email?: string; onSignOut?: () => void }) {
   const signedIn = Boolean(onSignOut);
+  const account = useAccountProfile(signedIn);
+  const [showingProfile, setShowingProfile] = useState(isProfileRoute);
   const [events, setEvents] = useState<Exchange[]>(() => signedIn ? [] : initialEvents);
   const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>(signedIn ? 'loading' : 'ready');
   const [eventsRefresh, setEventsRefresh] = useState(0);
@@ -71,6 +82,20 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   useEffect(() => {
     document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
   }, []);
+
+  useEffect(() => {
+    function onHistoryChange() {
+      setShowingProfile(isProfileRoute());
+      setPanel(undefined);
+      setMenuOpen(false);
+    }
+    window.addEventListener('popstate', onHistoryChange);
+    return () => window.removeEventListener('popstate', onHistoryChange);
+  }, []);
+
+  useEffect(() => {
+    document.title = `${showingProfile ? 'My Profile' : 'Dashboard'} | The Winter Santa`;
+  }, [showingProfile]);
 
   useEffect(() => {
     if (menuOpen) dashboardLink.current?.focus();
@@ -130,8 +155,27 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
     setEventsRefresh((current) => current + 1);
   }
 
+  function navigatePage(route: typeof dashboardRoute | typeof profileRoute) {
+    if (window.location.pathname !== route) window.history.pushState(null, '', route);
+    setShowingProfile(route === profileRoute);
+    setPanel(undefined);
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
+  }
+
+  function followPage(event: MouseEvent<HTMLAnchorElement>, route: typeof dashboardRoute | typeof profileRoute) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigatePage(route);
+  }
+
   function openPanel(view: PanelView, id?: string) {
     setMenuOpen(false);
+    if (view === 'profile') {
+      navigatePage(profileRoute);
+      return;
+    }
+    if (showingProfile && view !== 'notifications') navigatePage(dashboardRoute);
     if (view === 'notifications') setNotificationUnread(false);
     if (view === 'messages') setUnread(0);
     if (signedIn && eventsStatus !== 'loading' && (view === 'events' || view === 'event' || view === 'invite' || view === 'wishlist')) refreshEvents();
@@ -177,8 +221,10 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
   const scheduledEvents = events.filter((event) => event.status === 'scheduled');
   const hasUnreadNotifications = notificationUnread && scheduledEvents.length > 0;
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
-  const profileName = onSignOut ? email || 'Your account' : 'Aditya Jamge';
-  const profileInitials = onSignOut ? email?.slice(0, 2).toUpperCase() || 'WS' : 'AJ';
+  const fullName = [account.attributes?.given_name, account.attributes?.family_name].filter(Boolean).join(' ');
+  const profileName = onSignOut ? fullName || account.attributes?.email || email || 'Your account' : 'Aditya Jamge';
+  const profileInitials = onSignOut ? (fullName ? fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('') : profileName.slice(0, 2)).toUpperCase() : 'AJ';
+  const profilePhoto = account.photoUrl ?? legacyPhotoUrl(account.attributes?.picture);
   const eventsFeedback = eventsStatus === 'loading' ? (
     <p className="events-feedback" role="status">Loading your events…</p>
   ) : eventsStatus === 'error' ? (
@@ -207,8 +253,10 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
         </a>
         <div className="brand-ornament" aria-hidden="true"><i /><Snowflake size={25} /><i /></div>
         <nav className="sidebar-nav" aria-label="Dashboard navigation">
-          <a href="#dashboard" ref={dashboardLink} className="nav-link nav-active" aria-current="page" onClick={() => setMenuOpen(false)}><House /><span>Dashboard</span></a>
-          {navigation.map(({ view, label, icon: Icon }) => (
+          <a href={dashboardRoute} ref={dashboardLink} className={`nav-link${showingProfile ? '' : ' nav-active'}`} aria-current={showingProfile ? undefined : 'page'} onClick={(event) => followPage(event, dashboardRoute)}><House /><span>Home</span></a>
+          {navigation.map(({ view, label, icon: Icon }) => view === 'profile' ? (
+            <a key={view} href={profileRoute} className={`nav-link nav-profile${showingProfile ? ' nav-active' : ''}`} aria-current={showingProfile ? 'page' : undefined} onClick={(event) => followPage(event, profileRoute)}><Icon /><span>{label}</span></a>
+          ) : (
             <button type="button" key={view} onClick={() => openPanel(view)} className={`nav-link nav-${view}`}>
               <Icon /><span>{label}</span>{view === 'messages' && unread > 0 && <span className="nav-count" aria-label={`${unread} unread`}>{unread}</span>}
             </button>
@@ -216,33 +264,33 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
         </nav>
       </aside>
 
-      <main className="dashboard-main" id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
-        <section className="hero" aria-labelledby="welcome-heading">
+      <main className={`dashboard-main${showingProfile ? ' profile-page-active' : ''}`} id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
+        <section className={`hero${showingProfile ? ' profile-hero' : ''}`} aria-labelledby={showingProfile ? 'profile-heading' : 'welcome-heading'}>
           <header className="dashboard-topbar">
             <button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></button>
             <div className="topbar-actions">
               <button type="button" className="notification-button" aria-label={hasUnreadNotifications ? 'Notifications, unread draws' : 'Notifications'} onClick={() => openPanel('notifications')}>
                 <span><Bell size={27} />{hasUnreadNotifications && <small aria-hidden="true">{scheduledEvents.length}</small>}</span>
               </button>
-              <button type="button" className="profile-button" onClick={() => openPanel('profile')}>
-                <span className="avatar" aria-hidden="true">{profileInitials}</span>
+              <a href={profileRoute} className="profile-button" onClick={(event) => followPage(event, profileRoute)}>
+                <Avatar src={profilePhoto} initials={profileInitials} />
                 <span className="profile-button-label">{profileName}</span>
                 <ChevronDown size={17} />
-              </button>
+              </a>
             </div>
           </header>
-          <div className="hero-copy content-width">
+          {!showingProfile && <div className="hero-copy content-width">
             <p className="hero-eyebrow">Welcome back,</p>
-            <h1 id="welcome-heading">{onSignOut ? 'Santa' : 'Aditya'}! <span aria-hidden="true">👋</span></h1>
+            <h1 id="welcome-heading">{onSignOut ? account.attributes?.given_name || 'Santa' : 'Aditya'}! <span aria-hidden="true">👋</span></h1>
             <p className="hero-description">Bring your friends together and make<br className="hero-line-break" /> gifting more meaningful this winter.</p>
             <div className="hero-actions">
               <button type="button" className="button button-primary" onClick={() => openPanel('create')}><Plus size={26} /> Create Event</button>
               <button type="button" className="button button-secondary" onClick={() => openPanel('invite')}><Link2 size={25} /> Invite Friends</button>
             </div>
-          </div>
+          </div>}
         </section>
 
-        <div className="dashboard-content content-width">
+        {showingProfile ? <ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} /> : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">
             <dl className="stats-card">
               <Snowflake className="frost frost-top" aria-hidden="true" />
@@ -279,7 +327,7 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
               <button type="button" className="quick-action" key={view} onClick={() => openPanel(view)}><Icon aria-hidden="true" /><span>{label}</span></button>
             ))}</div>
           </section>
-        </div>
+        </div>}
       </main>
 
       {panel && panelTitle && (
@@ -302,19 +350,6 @@ export default function App({ email, onSignOut }: { email?: string; onSignOut?: 
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
-          {panel.view === 'profile' && (
-            <div className="profile-panel">
-              <span className="avatar" aria-hidden="true">{profileInitials}</span>
-              <div>
-                <strong>{profileName}</strong>
-                <p>Keep your gift preferences up to date for your Santa.</p>
-                <div className="profile-actions">
-                  <button type="button" className="text-button" onClick={() => openPanel('wishlist')}>Update Wishlist <ArrowRight size={16} /></button>
-                  {onSignOut && <button type="button" className="text-button" onClick={onSignOut}>Sign out <LogOut size={16} /></button>}
-                </div>
-              </div>
-            </div>
-          )}
         </Panel>
       )}
       {notice && <div className="toast" role="status"><Check size={19} /> {notice}<button type="button" className="icon-button" onClick={() => setNotice('')} aria-label="Dismiss confirmation"><X size={17} /></button></div>}
