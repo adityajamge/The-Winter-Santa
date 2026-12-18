@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '../components/Button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hasWishlistContent, wishlistLimits, wishlistPreferenceLevels, type WishlistDraft, type WishlistItem, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { EventsApiError, loadWishlist, saveWishlist, setWishlistReadiness } from './events-api';
@@ -5,12 +6,14 @@ import { formatBudget, type Exchange } from './model';
 
 const estimatedPrice = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const preferenceLabels = { high: 'High', medium: 'Medium', low: 'Low' };
+type WishlistAction = 'readiness' | 'item' | 'preferences' | `delete:${string}`;
 
 function WishlistEditor({ event }: { event: Exchange }) {
   const [wishlist, setWishlist] = useState<WishlistView>();
   const [editing, setEditing] = useState<WishlistItem>();
   const [price, setPrice] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState<WishlistAction>();
+  const saving = Boolean(savingAction);
   const [checking, setChecking] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [feedback, setFeedback] = useState('');
@@ -21,9 +24,16 @@ function WishlistEditor({ event }: { event: Exchange }) {
   useEffect(() => {
     const request = new AbortController();
     loadWishlist(event.id, request.signal).then((data) => {
-      if (!request.signal.aborted) setWishlist(data);
+      if (!request.signal.aborted) {
+        setWishlist(data);
+        setError('');
+        setRetry(false);
+      }
     }).catch((failure: unknown) => {
-      if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : 'Could not load your wishlist.');
+      if (!request.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Could not load your wishlist.');
+        setWishlist(undefined);
+      }
     }).finally(() => {
       if (!request.signal.aborted) setChecking(false);
     });
@@ -34,17 +44,15 @@ function WishlistEditor({ event }: { event: Exchange }) {
 
   function reload() {
     setChecking(true);
-    setWishlist(undefined);
     setEditing(undefined);
     setPrice('');
-    setError('');
     setFeedback('');
-    setRetry(false);
     setRefresh((current) => current + 1);
   }
 
-  async function mutate(request: () => Promise<WishlistView>, message: string): Promise<boolean> {
-    setSaving(true);
+  async function mutate(action: WishlistAction, request: () => Promise<WishlistView>, message: string): Promise<boolean> {
+    if (saving || checking) return false;
+    setSavingAction(action);
     setFeedback('');
     setError('');
     setRetry(false);
@@ -58,7 +66,7 @@ function WishlistEditor({ event }: { event: Exchange }) {
       if (failure instanceof EventsApiError && failure.status === 404) setWishlist(undefined);
       return false;
     } finally {
-      setSaving(false);
+      setSavingAction(undefined);
     }
   }
 
@@ -67,14 +75,14 @@ function WishlistEditor({ event }: { event: Exchange }) {
     setPrice(item ? String(item.estimatedPrice) : '');
   }
 
-  if (checking) return <p role="status" className="field-hint">Loading your private wishlist…</p>;
-  if (!wishlist) return <div className="panel-stack"><p className="form-error" role="alert">{error}</p><button type="button" className="text-button" onClick={reload}>Try again</button></div>;
+  if (checking && !wishlist && !error) return <p role="status" className="field-hint">Loading your private wishlist…</p>;
+  if (!wishlist) return <div className="panel-stack"><p className="form-error" role="alert">{error}</p><Button type="button" className="text-button" loading={checking} loadingLabel="Reloading wishlist" onClick={reload}>Try again</Button></div>;
 
   const { revision, budget, canEdit, ready, ...draft } = wishlist;
-  const disabled = saving || retry;
+  const disabled = saving || checking || retry;
 
-  function save(next: WishlistDraft, message: string) {
-    return mutate(() => saveWishlist(event.id, revision, next), message);
+  function save(action: WishlistAction, next: WishlistDraft, message: string) {
+    return mutate(action, () => saveWishlist(event.id, revision, next), message);
   }
 
   async function submitItem(submission: FormEvent<HTMLFormElement>) {
@@ -96,7 +104,7 @@ function WishlistEditor({ event }: { event: Exchange }) {
       ...(productUrl && { productUrl }),
     };
     const items = editing ? draft.items.map((current) => current.id === item.id ? item : current) : [...draft.items, item];
-    if (await save({ ...draft, items }, editing ? 'Wishlist item updated.' : 'Wishlist item added.')) {
+    if (await save('item', { ...draft, items }, editing ? 'Wishlist item updated.' : 'Wishlist item added.')) {
       form.reset();
       edit();
     }
@@ -104,14 +112,14 @@ function WishlistEditor({ event }: { event: Exchange }) {
 
   async function deleteItem(item: WishlistItem) {
     if (disabled || !window.confirm(`Delete ${item.name} from your wishlist?`)) return;
-    if (await save({ ...draft, items: draft.items.filter(({ id }) => id !== item.id) }, 'Wishlist item deleted.') && editing?.id === item.id) edit();
+    if (await save(`delete:${item.id}`, { ...draft, items: draft.items.filter(({ id }) => id !== item.id) }, 'Wishlist item deleted.') && editing?.id === item.id) edit();
   }
 
   function submitPreferences(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault();
     if (disabled) return;
     const fields = new FormData(submission.currentTarget);
-    void save({
+    void save('preferences', {
       ...draft, preferences: String(fields.get('preferences')).trim(), interests: String(fields.get('interests')).trim(), avoid: String(fields.get('avoid')).trim(),
     }, 'Gift preferences saved.');
   }
@@ -123,16 +131,16 @@ function WishlistEditor({ event }: { event: Exchange }) {
       {saving && <p role="status" className="field-hint">Saving your wishlist…</p>}
       {feedback && <p role="status" className="field-hint">{feedback}</p>}
       {error && <p role="alert" className="form-error">{error}</p>}
-      {retry && <button type="button" className="text-button" onClick={reload}>Reload Wishlist</button>}
+      {retry && <Button type="button" className="text-button" loading={checking} loadingLabel="Reloading wishlist" onClick={reload}>Reload Wishlist</Button>}
 
       <section className="panel-section" aria-label="Readiness">
         <h3>{ready ? 'Ready' : 'Pending'}</h3>
         <p>{hasWishlistContent(draft) ? 'Readiness is optional for the draw.' : 'Add an item or save gift preferences before marking yourself ready.'}</p>
         {canEdit && (
-          <button type="button" className="button button-secondary button-small" disabled={disabled || (!ready && !hasWishlistContent(draft))}
-            onClick={() => void mutate(() => setWishlistReadiness(event.id, revision, !ready), ready ? 'Readiness undone.' : 'You are marked ready.')}>
+          <Button type="button" className="button button-secondary button-small" disabled={disabled || (!ready && !hasWishlistContent(draft))} loading={savingAction === 'readiness'} loadingLabel="Updating readiness"
+            onClick={() => void mutate('readiness', () => setWishlistReadiness(event.id, revision, !ready), ready ? 'Readiness undone.' : 'You are marked ready.')}>
             {ready ? 'Undo Readiness' : 'Mark Ready'}
-          </button>
+          </Button>
         )}
       </section>
 
@@ -145,12 +153,12 @@ function WishlistEditor({ event }: { event: Exchange }) {
               <strong>{item.name}</strong>
               <p>{estimatedPrice.format(item.estimatedPrice)} · {preferenceLabels[item.preference]} preference</p>
               {item.description && <p>{item.description}</p>}
-              {item.productUrl && <a className="text-button" href={item.productUrl} target="_blank" rel="noopener noreferrer">View product</a>}
+              {item.productUrl && <ButtonLink className="text-button" href={item.productUrl} target="_blank" rel="noopener noreferrer">View product</ButtonLink>}
               {item.estimatedPrice > budget && <p className="wishlist-warning">Above the event budget.</p>}
             </div>
             {canEdit && <div className="invite-actions">
-              <button className="text-button" type="button" onClick={() => edit(item)} disabled={disabled} aria-label={`Edit ${item.name}`}>Edit</button>
-              <button className="text-button" type="button" onClick={() => void deleteItem(item)} disabled={disabled} aria-label={`Delete ${item.name}`}>Delete</button>
+              <Button className="text-button" type="button" onClick={() => edit(item)} disabled={disabled} aria-label={`Edit ${item.name}`}>Edit</Button>
+              <Button className="text-button" type="button" onClick={() => void deleteItem(item)} disabled={disabled} loading={savingAction === `delete:${item.id}`} loadingLabel={`Deleting ${item.name}`} aria-label={`Delete ${item.name}`}>Delete</Button>
             </div>}
           </li>
         ))}</ul>
@@ -165,8 +173,8 @@ function WishlistEditor({ event }: { event: Exchange }) {
             {Number(price) > budget && <p className="wishlist-warning">This item exceeds the event budget of {formatBudget(budget)}.</p>}
             <label>Product URL (optional)<input name="productUrl" type="url" maxLength={wishlistLimits.url} defaultValue={editing?.productUrl} disabled={disabled} /></label>
             <div className="invite-actions">
-              <button className="button button-primary button-small" type="submit" disabled={disabled}>{editing ? 'Save Item' : 'Add Item'}</button>
-              {editing && <button type="button" className="text-button" onClick={() => edit()} disabled={disabled}>Cancel Edit</button>}
+              <Button className="button button-primary button-small" type="submit" disabled={disabled} loading={savingAction === 'item'} loadingLabel={editing ? 'Saving wishlist item' : 'Adding wishlist item'}>{editing ? 'Save Item' : 'Add Item'}</Button>
+              {editing && <Button type="button" className="text-button" onClick={() => edit()} disabled={disabled}>Cancel Edit</Button>}
             </div>
           </form>
         )}
@@ -180,7 +188,7 @@ function WishlistEditor({ event }: { event: Exchange }) {
             <label>General gift preferences<textarea name="preferences" rows={2} maxLength={wishlistLimits.note} defaultValue={draft.preferences} disabled={disabled} /></label>
             <label>Interests<textarea name="interests" rows={2} maxLength={wishlistLimits.note} defaultValue={draft.interests} disabled={disabled} /></label>
             <label>Items to avoid<textarea name="avoid" rows={2} maxLength={wishlistLimits.note} defaultValue={draft.avoid} disabled={disabled} /></label>
-            <button className="button button-secondary button-small" type="submit" disabled={disabled}>Save Preferences</button>
+            <Button className="button button-secondary button-small" type="submit" disabled={disabled} loading={savingAction === 'preferences'} loadingLabel="Saving gift preferences">Save Preferences</Button>
           </form>
         ) : <dl className="wishlist-notes">
           <div><dt>General gift preferences</dt><dd>{draft.preferences || 'None added'}</dd></div>
@@ -203,7 +211,7 @@ export function Wishlist({ events, initialId, onViewEvent }: { events: Exchange[
         {events.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
       {event && <>
-        <button type="button" className="text-button panel-submit" onClick={() => onViewEvent(event.id)}>Back to Event</button>
+        <Button type="button" className="text-button panel-submit" onClick={() => onViewEvent(event.id)}>Back to Event</Button>
         <WishlistEditor key={event.id} event={event} />
       </>}
     </div>

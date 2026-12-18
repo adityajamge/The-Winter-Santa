@@ -95,8 +95,10 @@ export function useAccountProfile(signedIn: boolean) {
 
   const attributesLoading = signedIn && !attributes && !attributesError;
   const photoLoading = signedIn && (photoState === 'loading' || Boolean(photo && !photoUrl));
+  const attributesRetrying = attributesLoading && profileRefresh > 0;
+  const photoRetrying = photoState === 'loading' && photoRefresh > 0;
 
-  return { attributes, setAttributes, attributesError, attributesLoading, retryProfile, photo, photoUrl, setPhoto, photoState, photoLoading, retryPhoto };
+  return { attributes, setAttributes, attributesError, attributesLoading, attributesRetrying, retryProfile, photo, photoUrl, setPhoto, photoState, photoLoading, photoRetrying, retryPhoto };
 }
 
 export type AccountProfile = ReturnType<typeof useAccountProfile>;

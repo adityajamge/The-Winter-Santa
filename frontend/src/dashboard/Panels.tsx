@@ -1,3 +1,4 @@
+import { Button } from '../components/Button';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
@@ -24,7 +25,7 @@ export function Panel({ title, children, onClose }: { title: string; children: R
       <div className="dialog-content">
         <header className="dialog-header">
           <h2 id={headingId}>{title}</h2>
-          <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close panel"><X size={22} /></button>
+          <Button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close panel"><X size={22} /></Button>
         </header>
         {children}
       </div>
@@ -71,7 +72,7 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
       </div>
       <p className="panel-note"><LockKeyhole size={16} /> Recipient assignments are designed to be shown privately to each Santa.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="button button-primary panel-submit" type="submit" disabled={saving}><Plus size={19} /> {saving ? 'Saving event…' : 'Create Event'}</button>
+      <Button className="button button-primary panel-submit" type="submit" loading={saving} loadingLabel="Saving event"><Plus size={19} /> Create Event</Button>
     </form>
   );
 }
@@ -89,14 +90,14 @@ export function EventDetails({ exchange, delivery, onDelivery, onInvite, onWishl
       </dl>
       {lifecycle}
       {(onInvite || onWishlist) && <div className="invite-actions">
-        {onInvite && <button type="button" className="button button-secondary" onClick={onInvite}><Link2 size={18} /> Invite Friends</button>}
-        {onWishlist && <button type="button" className="button button-secondary" onClick={onWishlist}><Heart size={18} /> My Wishlist</button>}
+        {onInvite && <Button type="button" className="button button-secondary" onClick={onInvite}><Link2 size={18} /> Invite Friends</Button>}
+        {onWishlist && <Button type="button" className="button button-secondary" onClick={onWishlist}><Heart size={18} /> My Wishlist</Button>}
       </div>}
       {participants}
       {!lifecycle && <section className="panel-section">
         <h3><LockKeyhole size={18} /> Private draw</h3>
         <p>{exchange.exclusions === 1 ? '1 excluded pair' : `${exchange.exclusions} excluded pairs`}. A valid draw skips self-matches and all excluded pairs.</p>
-        {exchange.recipient && !revealed && <button type="button" className="button button-primary button-small" onClick={() => setRevealed(true)}><Gift size={17} /> Reveal my recipient</button>}
+        {exchange.recipient && !revealed && <Button type="button" className="button button-primary button-small" onClick={() => setRevealed(true)}><Gift size={17} /> Reveal my recipient</Button>}
         {exchange.recipient && revealed && <div className="reveal-card" role="status"><Gift size={28} /><div><small>Your demo recipient</small><strong>{exchange.recipient}</strong></div></div>}
         {!exchange.recipient && <p className="field-hint">Your recipient appears here once the draw is ready.</p>}
       </section>}
@@ -113,7 +114,7 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
     <ul className="panel-list event-list">
       {exchanges.map((exchange) => (
         <li key={exchange.id}>
-          <button type="button" className="list-link" onClick={() => onView(exchange.id)}>
+          <Button type="button" className="list-link" onClick={() => onView(exchange.id)}>
             <img src={exchange.image} alt="" width="48" height="48" />
             <span>
               <strong>{exchange.name}</strong><small>{exchange.participants} participants · {formatBudget(exchange.budget)}</small>
@@ -123,7 +124,7 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
               </span>
             </span>
             <ArrowRight size={18} />
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -150,7 +151,7 @@ export function Concierge({ budget }: { budget: number }) {
           <label>Recipient’s interest<select name="category"><option value="">All interests</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
           <label>Maximum budget (₹)<input name="budget" type="number" min={1} max={1000000} defaultValue={budget} required /></label>
         </div>
-        <button type="submit" className="button button-primary panel-submit"><Sparkles size={17} /> Get Gift Ideas</button>
+        <Button type="submit" className="button button-primary panel-submit"><Sparkles size={17} /> Get Gift Ideas</Button>
       </form>
       {results && <section className="panel-section" aria-live="polite">
         <h3>Sample recommendations</h3>
@@ -184,7 +185,7 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
       </div>
       <form className="chat-form" onSubmit={submit}>
         <input name="message" aria-label="Your message" placeholder="Write a reply…" maxLength={400} pattern=".*\S.*" required />
-        <button type="submit" className="button button-primary" aria-label="Send preview message"><Send size={19} /></button>
+        <Button type="submit" className="button button-primary" aria-label="Send preview message"><Send size={19} /></Button>
       </form>
     </div>
   );

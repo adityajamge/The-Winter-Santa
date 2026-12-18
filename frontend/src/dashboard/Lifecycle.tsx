@@ -1,3 +1,4 @@
+import { Button } from '../components/Button';
 import { useState } from 'react';
 import { Ban, CalendarDays, CircleCheck, Leaf } from 'lucide-react';
 import type { EventStatus, LifecycleAction, RegistrationState } from '../../../backend/src/exchanges-contract';
@@ -28,7 +29,8 @@ const actionDetails = {
 };
 
 export function LifecycleActions({ event, onUpdate, onRefresh }: { event: Exchange; onUpdate: (event: Exchange) => void; onRefresh: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<LifecycleAction>();
+  const busy = Boolean(busyAction);
   const [feedback, setFeedback] = useState<{ error: boolean; message: string }>();
   if (!event.isOrganizer) return null;
 
@@ -39,7 +41,7 @@ export function LifecycleActions({ event, onUpdate, onRefresh }: { event: Exchan
   async function change(action: LifecycleAction) {
     const { confirm, success } = actionDetails[action];
     if (busy || (confirm && !window.confirm(confirm))) return;
-    setBusy(true);
+    setBusyAction(action);
     setFeedback(undefined);
     try {
       onUpdate(await updateLifecycle(event.id, action));
@@ -48,7 +50,7 @@ export function LifecycleActions({ event, onUpdate, onRefresh }: { event: Exchan
       setFeedback({ error: true, message: error instanceof Error ? error.message : 'Could not update the event. Try again.' });
       if (error instanceof EventsApiError && (error.status === 404 || error.status === 409)) onRefresh();
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
 
@@ -57,7 +59,7 @@ export function LifecycleActions({ event, onUpdate, onRefresh }: { event: Exchan
       {actions.length > 0 && (
         <div className="invite-actions" aria-label="Event management">
           {actions.map((action) => (
-            <button type="button" className="button button-secondary button-small" key={action} disabled={busy} onClick={() => void change(action)}>{actionDetails[action].label}</button>
+            <Button type="button" className="button button-secondary button-small" key={action} disabled={busy} loading={busyAction === action} loadingLabel={`Updating event: ${actionDetails[action].label}`} onClick={() => void change(action)}>{actionDetails[action].label}</Button>
           ))}
         </div>
       )}

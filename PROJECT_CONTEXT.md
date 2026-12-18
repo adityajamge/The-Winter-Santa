@@ -15,6 +15,15 @@ Read this file at the start of each new chat before resuming project work. Updat
 
 Add each new AWS service to the list below as part of the change that introduces it. Record what it does, which feature uses it, and its deployment status. Update the existing entry when a service takes on a new role.
 
+## Frontend button standard
+
+- Use the shared `Button` component in `frontend/src/components/Button.tsx` for application actions, including form submissions and icon buttons. Use `ButtonLink` for navigation links styled as buttons. Both share the same press animation and interaction styles.
+- For a backend request, connect the initiating button's `loading` prop to the actual pending operation and provide a descriptive `loadingLabel`. The shared component disables repeat clicks and shows a circular progress indicator while retaining the button's original size. Keep the pending state tied to the request until it succeeds or fails, and show the result or error in the surrounding UI.
+- When several buttons share a workflow, display the spinner on the action that initiated the request and disable conflicting actions during that request. Use the destination's loading placeholders for navigation that immediately opens a new page or panel.
+- Amplify Authenticator uses its built-in circular loaders for the sign-in and registration forms with the shared press animation. Custom authentication actions use the shared `Button`. Respect the user's reduced-motion preference.
+
+The shared button has been adopted across the landing page, dashboard, profile, invitation, event management, participants, and wishlist flows. Local browser verification with delayed successful and failed Create Event requests confirmed the rotating indicator, stable button width, blocked duplicate clicks, and restored button state after the request completed.
+
 ## AWS services we are using
 
 1. **AWS Amplify Hosting with an Amplify Gen 2 backend** builds and hosts the React and Vite frontend and deploys the AWS resources defined in `amplify/`.

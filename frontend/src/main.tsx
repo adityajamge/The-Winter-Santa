@@ -1,4 +1,4 @@
-import { Authenticator } from '@aws-amplify/ui-react';
+import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@aws-amplify/ui-react/styles.css';
@@ -7,6 +7,7 @@ import { hasCognitoConfiguration } from './configure-amplify';
 import { invitationPath, readInvitationToken } from './invitation-link';
 import { RegistrationFormFields, registrationFields, registrationServices } from './registration';
 import './dashboard/dashboard.css';
+import './components/button.css';
 
 const App = lazy(() => import('./App'));
 const dashboardLoading = <main className="dashboard-auth-unavailable dashboard-entry-loading" role="status"><span className="dashboard-entry-loader" aria-hidden="true" />Loading dashboard…</main>;
@@ -26,6 +27,11 @@ const authComponents = {
 function ReturnToInvitation({ token }: { token: string }) {
   useEffect(() => { window.location.replace(invitationPath(token)); }, [token]);
   return <p className="dashboard-auth-unavailable" role="status">Returning to your invitation…</p>;
+}
+
+function SignedInDashboard({ email, onSignOut }: { email?: string; onSignOut: () => void }) {
+  const { route } = useAuthenticator((context) => [context.route]);
+  return <App email={email} onSignOut={onSignOut} signingOut={route === 'signOut'} />;
 }
 
 function DashboardEntry() {
@@ -55,7 +61,7 @@ function DashboardEntry() {
       {({ signOut, user }) => {
         if (!user || !signOut) return dashboardLoading;
         if (invitationToken) return <ReturnToInvitation token={invitationToken} />;
-        return <Suspense fallback={dashboardLoading}><App key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} /></Suspense>;
+        return <Suspense fallback={dashboardLoading}><SignedInDashboard key={user.userId} email={user.signInDetails?.loginId} onSignOut={signOut} /></Suspense>;
       }}
     </Authenticator>
   );

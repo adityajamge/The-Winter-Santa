@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '../components/Button';
 import { Copy, MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Invitation } from '../../../backend/src/exchanges-contract';
@@ -7,7 +8,9 @@ import { formatBudget, type Exchange } from './model';
 
 function InvitationLink({ event }: { event: Exchange }) {
   const [invitation, setInvitation] = useState<Invitation>();
-  const [busy, setBusy] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [action, setAction] = useState<'generate' | 'regenerate' | 'revoke'>();
+  const busy = loading || Boolean(action);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
@@ -18,7 +21,7 @@ function InvitationLink({ event }: { event: Exchange }) {
     }).catch((failure: Error) => {
       if (!request.signal.aborted) setError(failure.message);
     }).finally(() => {
-      if (!request.signal.aborted) setBusy(false);
+      if (!request.signal.aborted) setLoading(false);
     });
     return () => request.abort();
   }, [event.id]);
@@ -34,7 +37,8 @@ function InvitationLink({ event }: { event: Exchange }) {
   }, [invitation]);
 
   async function changeLink(action: 'generate' | 'regenerate' | 'revoke') {
-    setBusy(true);
+    if (busy) return;
+    setAction(action);
     setError('');
     setFeedback('');
     try {
@@ -49,7 +53,7 @@ function InvitationLink({ event }: { event: Exchange }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not update the invitation. Try again.');
     } finally {
-      setBusy(false);
+      setAction(undefined);
     }
   }
 
@@ -80,17 +84,17 @@ function InvitationLink({ event }: { event: Exchange }) {
           <label className="panel-label">Invitation link<input value={link} readOnly onFocus={(event) => event.currentTarget.select()} /></label>
           <p className="field-hint">Anyone with the link can join before <time dateTime={invitation.expiresAt}>{expires}</time> while the event is open.</p>
           <div className="invite-actions">
-            <button type="button" className="button button-primary button-small" onClick={copyLink} disabled={busy}><Copy size={16} /> Copy Link</button>
-            {!busy && <a className="button button-secondary button-small" href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> Share via WhatsApp</a>}
+            <Button type="button" className="button button-primary button-small" onClick={copyLink} disabled={busy}><Copy size={16} /> Copy Link</Button>
+            {!busy && <ButtonLink className="button button-secondary button-small" href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> Share via WhatsApp</ButtonLink>}
           </div>
           <div className="invite-actions">
-            <button type="button" className="text-button" onClick={() => changeLink('regenerate')} disabled={busy}>Regenerate Link</button>
-            <button type="button" className="text-button" onClick={() => changeLink('revoke')} disabled={busy}>Revoke Link</button>
+            <Button type="button" className="text-button" onClick={() => changeLink('regenerate')} disabled={busy} loading={action === 'regenerate'} loadingLabel="Regenerating invitation link">Regenerate Link</Button>
+            <Button type="button" className="text-button" onClick={() => changeLink('revoke')} disabled={busy} loading={action === 'revoke'} loadingLabel="Revoking invitation link">Revoke Link</Button>
           </div>
           <p className="field-hint">Regenerating or revoking disables the current link.</p>
         </>
       )}
-      {!invitation && !busy && <button type="button" className="button button-primary button-small" onClick={() => changeLink('generate')}>Generate Link</button>}
+      {!invitation && !loading && <Button type="button" className="button button-primary button-small" onClick={() => changeLink('generate')} disabled={busy} loading={action === 'generate'} loadingLabel="Generating invitation link">Generate Link</Button>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {busy && <p className="field-hint" role="status">Updating invitation link…</p>}
       {feedback && <p className="field-hint" role="status">{feedback}</p>}

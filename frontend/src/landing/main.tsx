@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useRef, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Heart, MessageSquare, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ButtonLink } from '../components/Button';
 import santaCap from '../assets/santa-cap.png';
 import wrappedGift from '../assets/concierge-gift.jpg';
 import mountains from '../assets/landing-depth-mountains.jpg';
@@ -99,7 +100,7 @@ function LandingPage() {
           </a>
           <nav className="landing-nav" aria-label="Main navigation">
             <a className="landing-nav-link" href="#how-it-works">How it works</a>
-            <a className="landing-button landing-button-outline" href="/dashboard">Dashboard <ArrowRight size={16} /></a>
+            <ButtonLink className="landing-button landing-button-outline" href="/dashboard">Dashboard <ArrowRight size={16} /></ButtonLink>
           </nav>
         </div>
       </header>
@@ -129,8 +130,8 @@ function LandingPage() {
             <h1 id="landing-title">Secret Santa,<span>sorted.</span></h1>
             <p>Bring friends in different cities together for a gift exchange. Set a budget, share private wishlists, and keep the draw a surprise.</p>
             <div className="landing-hero-actions">
-              <a className="landing-button landing-button-primary" href="/dashboard">Open the dashboard <ArrowRight size={20} /></a>
-              <a className="landing-button landing-button-outline" href="#how-it-works">How it works</a>
+              <ButtonLink className="landing-button landing-button-primary" href="/dashboard">Open the dashboard <ArrowRight size={20} /></ButtonLink>
+              <ButtonLink className="landing-button landing-button-outline" href="#how-it-works">How it works</ButtonLink>
             </div>
             <p className="landing-preview-note">Sign in to create and manage your gift exchanges.</p>
           </div>
@@ -157,7 +158,7 @@ function LandingPage() {
                 <li><Sparkles size={19} aria-hidden="true" /><span><strong>AI Gift Concierge</strong> suggests ideas based on the recipient’s interests and the exchange budget.</span></li>
                 <li><MessageSquare size={19} aria-hidden="true" /><span><strong>Anonymous Santa Chat</strong> gives you a way to ask for a hint while keeping your identity secret.</span></li>
               </ul>
-              <a className="landing-text-link" href="/dashboard#concierge-title">Explore the gift tools <ArrowRight size={17} /></a>
+              <ButtonLink className="landing-text-link" href="/dashboard#concierge-title">Explore the gift tools <ArrowRight size={17} /></ButtonLink>
             </div>
             <img src={wrappedGift} width="580" height="580" alt="" loading="lazy" />
           </div>
@@ -166,7 +167,7 @@ function LandingPage() {
 
       <footer className="landing-container landing-footer">
         <a className="landing-brand" href="/" aria-label="The Winter Santa home"><img src={santaCap} alt="" width="44" height="35" /><span>The Winter Santa</span></a>
-        <a className="landing-text-link" href="/dashboard">Dashboard <ArrowRight size={16} /></a>
+        <ButtonLink className="landing-text-link" href="/dashboard">Dashboard <ArrowRight size={16} /></ButtonLink>
       </footer>
     </>
   );

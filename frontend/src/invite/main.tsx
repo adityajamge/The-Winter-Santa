@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '../components/Button';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { Gift } from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
@@ -67,7 +68,7 @@ function InvitationContent({ token }: { token?: string }) {
     <>
       <h1>Invitation unavailable</h1>
       <p role="alert">{pageError}</p>
-      <a className="button button-secondary" href="/">Back to home</a>
+      <ButtonLink className="button button-secondary" href="/">Back to home</ButtonLink>
     </>
   );
   if (!invitation || !token) return <p role="status">Loading invitation…</p>;
@@ -86,8 +87,8 @@ function InvitationContent({ token }: { token?: string }) {
           <RegistrationBadge state="closed" />
           <p>The organizer has closed registration. You can use this link if registration reopens before it expires.</p>
           <div className="invite-actions">
-            <button className="button button-secondary" type="button" disabled={checking} onClick={() => { setJoinError(''); checkRegistration(); }}>{checking ? 'Checking…' : 'Check Again'}</button>
-            <a className="text-button" href="/">Back to home</a>
+            <Button className="button button-secondary" type="button" loading={checking} loadingLabel="Checking registration" onClick={() => { setJoinError(''); checkRegistration(); }}>Check Again</Button>
+            <ButtonLink className="text-button" href="/">Back to home</ButtonLink>
           </div>
         </>
       )}
@@ -97,17 +98,17 @@ function InvitationContent({ token }: { token?: string }) {
         <>
           <p>Sign in or create an account to accept the invitation.</p>
           <div className="invite-actions">
-            <a className="button button-primary" href={invitationAuthPath(token, 'sign-in')}>Sign in</a>
-            <a className="button button-secondary" href={invitationAuthPath(token, 'register')}>Create account</a>
+            <ButtonLink className="button button-primary" href={invitationAuthPath(token, 'sign-in')}>Sign in</ButtonLink>
+            <ButtonLink className="button button-secondary" href={invitationAuthPath(token, 'register')}>Create account</ButtonLink>
           </div>
         </>
       )}
       {invitation.registrationState === 'open' && signedIn && (
         <div className="invite-actions">
-          <button className="button button-primary" type="button" onClick={join} disabled={joining || checking}>{joining ? 'Joining…' : checking ? 'Checking…' : 'Join Event'}</button>
+          <Button className="button button-primary" type="button" onClick={join} loading={joining || checking} loadingLabel={joining ? 'Joining event' : 'Checking registration'}>Join Event</Button>
           {joining
-            ? <button className="button button-secondary" type="button" disabled>Decline</button>
-            : <a className="button button-secondary" href="/">Decline</a>}
+            ? <Button className="button button-secondary" type="button" disabled>Decline</Button>
+            : <ButtonLink className="button button-secondary" href="/">Decline</ButtonLink>}
         </div>
       )}
     </>

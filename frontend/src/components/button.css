@@ -1,0 +1,53 @@
+.site-button,
+[data-amplify-authenticator] .amplify-button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform .16s ease, background .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+
+.site-button:active:not(:disabled),
+[data-amplify-authenticator] .amplify-button:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.site-button:disabled { cursor: not-allowed; opacity: .65; }
+.site-button:disabled:hover { transform: none; }
+
+.site-button[data-loading='true'] {
+  position: relative;
+  cursor: progress;
+  color: transparent !important;
+  opacity: 1;
+  --button-progress-color: #790c18;
+}
+
+.site-button.button-primary[data-loading='true'] { --button-progress-color: #fff7eb; }
+.site-button.account-camera[data-loading='true'] { position: absolute; }
+.site-button[data-loading='true'] > * { visibility: hidden; }
+
+.site-button[data-loading='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.25em;
+  height: 1.25em;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--button-progress-color) 25%, transparent);
+  border-top-color: var(--button-progress-color);
+  border-right-color: var(--button-progress-color);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: button-progress-spin .75s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes button-progress-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-button, [data-amplify-authenticator] .amplify-button { transition: none !important; }
+  .site-button:active:not(:disabled), [data-amplify-authenticator] .amplify-button:active:not(:disabled) { transform: none; }
+  .site-button[data-loading='true']::after { animation: none !important; }
+}

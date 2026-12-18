@@ -1,3 +1,4 @@
+import { Button } from '../components/Button';
 import { Camera, Check, Clock3, Globe2, LogOut, Mail, MapPin, Pencil, Phone, Trash2, UserRound } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { confirmUserAttribute, deleteUserAttributes, fetchUserAttributes, sendUserAttributeVerificationCode, updateUserAttributes, type FetchUserAttributesOutput } from 'aws-amplify/auth';
@@ -20,16 +21,19 @@ function displayError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountProfile; name: string; initials: string; onSignOut: () => void }) {
+function PhotoEditor({ account, name, initials, onSignOut, signingOut }: { account: AccountProfile; name: string; initials: string; onSignOut: () => void; signingOut: boolean }) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const uploadTrigger = useRef<'camera' | 'upload'>('upload');
+  const [busyAction, setBusyAction] = useState<'camera' | 'upload' | 'remove'>();
+  const busy = Boolean(busyAction) || signingOut;
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const legacyUrl = legacyPhotoUrl(account.attributes?.picture);
   const source = account.photoUrl ?? legacyUrl;
 
   async function upload(file: File) {
-    setBusy(true);
+    if (busy) return;
+    setBusyAction(uploadTrigger.current);
     setError('');
     setFeedback('');
     try {
@@ -39,12 +43,13 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
     } catch (failure) {
       setError(displayError(failure, 'Could not upload your photo.'));
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
 
   async function clearPhoto() {
-    setBusy(true);
+    if (busy) return;
+    setBusyAction('remove');
     setError('');
     setFeedback('');
     try {
@@ -58,8 +63,13 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
     } catch (failure) {
       setError(displayError(failure, 'Could not remove your photo.'));
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
+  }
+
+  function choosePhoto(trigger: 'camera' | 'upload') {
+    uploadTrigger.current = trigger;
+    fileInput.current?.click();
   }
 
   return (
@@ -72,7 +82,7 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
       <div className="account-identity-row">
         <div className="account-avatar-wrap">
           <Avatar src={source} initials={initials} loading={account.photoLoading} />
-          <button type="button" className="account-camera" aria-label={source ? 'Change profile photo' : 'Upload profile photo'} title={source ? 'Change profile photo' : 'Upload profile photo'} disabled={busy || account.photoState !== 'ready'} onClick={() => fileInput.current?.click()}><Camera size={19} /></button>
+          <Button type="button" className="account-camera" aria-label={source ? 'Change profile photo' : 'Upload profile photo'} title={source ? 'Change profile photo' : 'Upload profile photo'} disabled={busy || account.photoState !== 'ready'} loading={busyAction === 'camera'} loadingLabel="Uploading profile photo" onClick={() => choosePhoto('camera')}><Camera size={19} /></Button>
         </div>
         <div className="account-name">
           <div className="account-name-line"><h2>{name}</h2>
@@ -80,16 +90,16 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
           </div>
           {account.attributes?.email !== name && <p>{account.attributes?.email}</p>}
           <div className="account-identity-actions">
-            <button type="button" className="button button-primary" disabled={busy || account.photoState !== 'ready'} onClick={() => fileInput.current?.click()}><Camera size={21} /> {busy ? 'Saving…' : source ? 'Change photo' : 'Upload photo'}</button>
-            <button type="button" className="button button-secondary" disabled={busy} onClick={onSignOut}><LogOut size={20} /> Sign out</button>
+            <Button type="button" className="button button-primary" disabled={busy || account.photoState !== 'ready'} loading={busyAction === 'upload'} loadingLabel="Uploading profile photo" onClick={() => choosePhoto('upload')}><Camera size={21} /> {source ? 'Change photo' : 'Upload photo'}</Button>
+            <Button type="button" className="button button-secondary" disabled={busy} loading={signingOut} loadingLabel="Signing out" onClick={onSignOut}><LogOut size={20} /> Sign out</Button>
           </div>
           <div className="account-photo-meta">
             <span>JPG, PNG or WebP · Up to 5 MB</span>
-            {source && <button type="button" className="text-button" disabled={busy || account.photoState === 'loading' || account.photoState === 'error'} onClick={clearPhoto}><Trash2 size={15} /> Remove photo</button>}
+            {source && <Button type="button" className="text-button" disabled={busy || account.photoState === 'loading' || account.photoState === 'error'} loading={busyAction === 'remove'} loadingLabel="Removing profile photo" onClick={clearPhoto}><Trash2 size={15} /> Remove photo</Button>}
           </div>
-          {account.photoState === 'loading' && <p role="status" className="account-photo-message field-hint">Loading your photo…</p>}
+          {account.photoState === 'loading' && !account.photoRetrying && <p role="status" className="account-photo-message field-hint">Loading your photo…</p>}
           {account.photoState === 'unavailable' && <p className="account-photo-message field-hint">Photo uploads aren't available yet.</p>}
-          {account.photoState === 'error' && <div className="account-photo-message"><p className="form-error" role="alert">Could not load your saved photo.</p><button type="button" className="text-button" onClick={account.retryPhoto}>Try again</button></div>}
+          {(account.photoState === 'error' || account.photoRetrying) && <div className="account-photo-message"><p className={account.photoRetrying ? 'field-hint' : 'form-error'} role={account.photoRetrying ? 'status' : 'alert'}>{account.photoRetrying ? 'Retrying photo…' : 'Could not load your saved photo.'}</p><Button type="button" className="text-button" loading={account.photoRetrying} loadingLabel="Retrying photo" onClick={account.retryPhoto}>Try again</Button></div>}
           {error && <p role="alert" className="account-photo-message form-error">{error}</p>}
           {feedback && <p role="status" className="account-photo-message account-success">{feedback}</p>}
         </div>
@@ -100,7 +110,8 @@ function PhotoEditor({ account, name, initials, onSignOut }: { account: AccountP
 
 function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttributesOutput; onSave: (value: FetchUserAttributesOutput) => void }) {
   const [draft, setDraft] = useState<FetchUserAttributesOutput & { zoneinfo: string }>(() => ({ ...attributes, zoneinfo: attributes.zoneinfo || defaultTimeZone }));
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'save' | 'confirm' | 'send'>();
+  const busy = Boolean(busyAction);
   const [editing, setEditing] = useState(false);
   const [pendingEmailVerification, setPendingEmailVerification] = useState(false);
   const [error, setError] = useState('');
@@ -108,7 +119,8 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
+    if (busy || pendingEmailVerification) return;
+    setBusyAction('save');
     setError('');
     setFeedback('');
     try {
@@ -134,14 +146,15 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     } catch (failure) {
       setError(displayError(failure, 'Could not save your profile.'));
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
 
   async function verifyEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const code = String(new FormData(event.currentTarget).get('code') ?? '').trim();
-    setBusy(true);
+    setBusyAction('confirm');
     setError('');
     setFeedback('');
     try {
@@ -153,12 +166,13 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     } catch (failure) {
       setError(displayError(failure, 'Could not verify your email address.'));
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
 
   async function sendEmailCode() {
-    setBusy(true);
+    if (busy) return;
+    setBusyAction('send');
     setError('');
     setFeedback('');
     try {
@@ -168,7 +182,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     } catch (failure) {
       setError(displayError(failure, 'Could not send a verification code.'));
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
 
@@ -215,7 +229,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     <section className="account-card account-details" aria-labelledby="details-heading">
       <header className="account-details-heading">
         <h2 id="details-heading"><UserRound size={29} /> Personal information</h2>
-        {!editing && <button type="button" className="account-edit-button" disabled={busy || pendingEmailVerification} onClick={startEditing}><Pencil size={19} /> Edit profile</button>}
+        {!editing && <Button type="button" className="account-edit-button" disabled={busy || pendingEmailVerification} onClick={startEditing}><Pencil size={19} /> Edit profile</Button>}
       </header>
       {editing ? <form className="panel-form account-form" onSubmit={save}>
         <div className="form-grid">
@@ -228,22 +242,22 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
           </label>
         </div>
         <div className="account-form-actions">
-          <button className="button button-secondary" type="button" disabled={busy || pendingEmailVerification} onClick={cancelEditing}>Cancel</button>
-          <button className="button button-primary" type="submit" disabled={busy || pendingEmailVerification}><Check size={18} /> {busy ? 'Please wait…' : 'Save changes'}</button>
+          <Button className="button button-secondary" type="button" disabled={busy || pendingEmailVerification} onClick={cancelEditing}>Cancel</Button>
+          <Button className="button button-primary" type="submit" disabled={busy || pendingEmailVerification} loading={busyAction === 'save'} loadingLabel="Saving profile"><Check size={18} /> Save changes</Button>
         </div>
       </form> : <>
         <dl className="account-info-grid">
           {profileFields.map(fieldValue)}
           <div className="account-info-field account-wide-field"><dt><span className="account-field-icon"><Clock3 size={22} aria-hidden="true" /></span>Time zone</dt><dd className={attributes.zoneinfo ? undefined : 'account-info-empty'}>{attributes.zoneinfo === defaultTimeZone ? 'India Standard Time (Asia/Kolkata)' : attributes.zoneinfo?.replaceAll('_', ' ') || 'Not set'}</dd></div>
         </dl>
-        {unverifiedEmail && <button type="button" className="text-button" disabled={busy} onClick={sendEmailCode}>Verify email address</button>}
+        {unverifiedEmail && <Button type="button" className="text-button" disabled={busy} loading={busyAction === 'send'} loadingLabel="Sending verification code" onClick={sendEmailCode}>Verify email address</Button>}
       </>}
       {pendingEmailVerification && (
         <form className="panel-form account-card account-verification" onSubmit={verifyEmail}>
           <label>Email verification code<input name="code" inputMode="numeric" autoComplete="one-time-code" required disabled={busy} /></label>
           <div className="account-form-actions">
-            <button className="button button-primary button-small" type="submit" disabled={busy}>Confirm code</button>
-            <button className="text-button" type="button" disabled={busy} onClick={sendEmailCode}>Resend code</button>
+            <Button className="button button-primary button-small" type="submit" disabled={busy} loading={busyAction === 'confirm'} loadingLabel="Confirming email code">Confirm code</Button>
+            <Button className="text-button" type="button" disabled={busy} loading={busyAction === 'send'} loadingLabel="Resending email code" onClick={sendEmailCode}>Resend code</Button>
           </div>
         </form>
       )}
@@ -276,21 +290,21 @@ function ProfileCompleteness({ account }: { account: AccountProfile }) {
   );
 }
 
-export function ProfilePage({ account, name, initials, onSignOut }: { account: AccountProfile; name: string; initials: string; onSignOut?: () => void }) {
-  if (account.attributesLoading) return <ProfileLoading />;
+export function ProfilePage({ account, name, initials, onSignOut, signingOut = false }: { account: AccountProfile; name: string; initials: string; onSignOut?: () => void; signingOut?: boolean }) {
+  if (account.attributesLoading && !account.attributesRetrying) return <ProfileLoading />;
 
   return (
     <section className="account-page content-width" aria-labelledby="profile-heading">
       <div className="account-banner">
         <header className="account-cover"><h1 id="profile-heading">My Profile</h1><p>Manage your account, personal details, and preferences.</p></header>
-        {onSignOut && <PhotoEditor account={account} name={name} initials={initials} onSignOut={onSignOut} />}
+        {onSignOut && <PhotoEditor account={account} name={name} initials={initials} onSignOut={onSignOut} signingOut={signingOut} />}
       </div>
       {onSignOut ? (
         <div className="account-content">
           <div className="account-tab-rail"><span className="account-current-tab"><UserRound size={23} /> Account Details</span></div>
           {account.attributes ? <div className="account-details-grid"><ProfileDetails attributes={account.attributes} onSave={account.setAttributes} /><ProfileCompleteness account={account} /></div> : (
             <section className="account-card" aria-live="polite">
-              {account.attributesError ? <><p className="form-error">Could not load your account information.</p><button type="button" className="text-button" onClick={account.retryProfile}>Try again</button></> : <p>Loading your account information…</p>}
+              {account.attributesError || account.attributesRetrying ? <><p className={account.attributesRetrying ? 'field-hint' : 'form-error'}>{account.attributesRetrying ? 'Retrying account information…' : 'Could not load your account information.'}</p><Button type="button" className="text-button" loading={account.attributesRetrying} loadingLabel="Retrying account information" onClick={account.retryProfile}>Try again</Button></> : <p>Loading your account information…</p>}
             </section>
           )}
         </div>
