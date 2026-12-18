@@ -89,6 +89,8 @@ function PhotoEditor({ account, name, initials, onSignOut, signingOut }: { accou
             {account.attributes?.email_verified === 'true' && <span className="account-verified"><Check size={16} /> Email verified</span>}
           </div>
           {account.attributes?.email !== name && <p>{account.attributes?.email}</p>}
+        </div>
+        <div className="account-photo-controls">
           <div className="account-identity-actions">
             <Button type="button" className="button button-primary" disabled={busy || account.photoState !== 'ready'} loading={busyAction === 'upload'} loadingLabel="Uploading profile photo" onClick={() => choosePhoto('upload')}><Camera size={21} /> {source ? 'Change photo' : 'Upload photo'}</Button>
             <Button type="button" className="button button-secondary" disabled={busy} loading={signingOut} loadingLabel="Signing out" onClick={onSignOut}><LogOut size={20} /> Sign out</Button>
@@ -216,7 +218,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     const value = attributes[field.key];
     const Icon = field.icon;
     return (
-      <div className="account-info-field" key={field.key}>
+      <div className="account-info-field" key={field.key} data-field={field.key}>
         <dt><span className="account-field-icon"><Icon size={22} aria-hidden="true" /></span>{field.label}</dt>
         <dd className={value ? undefined : 'account-info-empty'}>{value || 'Not set'}
           {field.key === 'email' && attributes.email_verified === 'true' && <span className="account-verified account-verified-small"><Check size={13} /> Verified</span>}

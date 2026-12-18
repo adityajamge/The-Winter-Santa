@@ -1,3 +1,5 @@
+import { UserRound } from 'lucide-react';
+
 export function Skeleton({ className = '' }: { className?: string }) {
   return <span className={`loading-skeleton ${className}`} aria-hidden="true" />;
 }
@@ -29,15 +31,18 @@ export function ProfileLoading() {
           <div className="account-name account-name-loading">
             <Skeleton className="account-skeleton-name" />
             <Skeleton className="account-skeleton-email" />
-            <Skeleton className="account-skeleton-action" />
+          </div>
+          <div className="account-photo-controls">
+            <div className="account-identity-actions"><Skeleton className="account-skeleton-action" /><Skeleton className="account-skeleton-action" /></div>
+            <div className="account-photo-meta"><Skeleton className="account-skeleton-meta" /><Skeleton className="account-skeleton-meta" /></div>
           </div>
         </div>
       </div>
       <div className="account-content">
-        <div className="account-tab-rail"><span className="account-current-tab">Account Details</span></div>
+        <div className="account-tab-rail"><span className="account-current-tab"><UserRound size={23} /> Account Details</span></div>
         <div className="account-card account-loading-card" aria-hidden="true">
           <Skeleton className="account-skeleton-name" />
-          <div className="account-info-grid">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="account-skeleton-field" />)}</div>
+          <div className="account-info-grid">{['', '', 'account-compact-wide-field', 'account-compact-wide-field', '', '', 'account-wide-field'].map((className, index) => <Skeleton key={index} className={`account-skeleton-field ${className}`} />)}</div>
         </div>
       </div>
       <p className="visually-hidden" role="status">Loading your profile…</p>

@@ -312,7 +312,8 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         </nav>
       </aside>
 
-      <main className={`dashboard-main${showingDashboard ? '' : ' workspace-page-active'}`} id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
+      <main className="dashboard-main" id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
+        <div className="dashboard-banner" aria-hidden="true" />
         <section className={`hero${showingDashboard ? '' : ' workspace-hero'}`} aria-labelledby={showingDashboard ? 'welcome-heading' : showingProfile ? 'profile-heading' : route === eventsRoute ? 'my-events-heading' : 'wishlist-heading'}>
           <header className="dashboard-topbar">
             <Button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></Button>

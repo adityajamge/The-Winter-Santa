@@ -73,7 +73,27 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .skip-link:focus { transform: translateY(0); }
 .skip-link:not(:focus) { clip-path: inset(50%); }
 .dashboard-layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-.dashboard-main { min-width: 0; min-height: 100dvh; background: linear-gradient(155deg, #f3f5fb, #edf1fa); }
+.dashboard-main { position: relative; isolation: isolate; min-width: 0; min-height: 100dvh; background: linear-gradient(155deg, #f3f5fb, #edf1fa); }
+.dashboard-banner {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(clamp(311px, 20.45vw, 348px) + 95px);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(#000 64%, transparent);
+}
+.dashboard-banner::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  /* Size the artwork to the viewport, even when a scrollbar reduces the content width. */
+  width: calc(100vw - var(--sidebar-width));
+  content: '';
+  background-image: linear-gradient(90deg, #dae4fa4d, transparent 73%), url('../assets/winter-hero.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
 .dashboard-main:focus { outline: none; }
 
 .sidebar {
@@ -167,16 +187,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .content-width { width: min(100%, 1660px); margin-inline: auto; padding-inline: var(--gutter); }
 .hero { position: relative; isolation: isolate; min-height: clamp(311px, 20.45vw, 348px); }
-.hero::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -95px;
-  content: '';
-  background-image: linear-gradient(90deg, #dae4fa4d, transparent 73%), url('../assets/winter-hero.jpg');
-  background-size: cover;
-  background-position: center top;
-  mask-image: linear-gradient(#000 64%, transparent);
-}
 .dashboard-topbar {
   position: absolute;
   inset: 15px clamp(17px, 1.45vw, 27px) auto;
@@ -485,10 +495,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .avatar { overflow: hidden; }
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.dashboard-main.workspace-page-active { position: relative; isolation: isolate; background: linear-gradient(145deg, #f3f4fc, #eaf0fc); }
-.workspace-page-active::before { position: absolute; content: ''; z-index: -1; inset: 0 0 auto; height: clamp(365px, 30vw, 535px); pointer-events: none; background: linear-gradient(90deg, #f3f5fdd0 0%, #f2f4fc8c 38%, transparent 68%), url('../assets/winter-hero.jpg') center top / cover; mask-image: linear-gradient(#000 53%, transparent 98%); }
 .hero.workspace-hero { min-height: clamp(76px, 4.8vw, 81px); z-index: 2; }
-.workspace-hero::before { content: none; }
 .workspace-page { padding-block: 0 44px; }
 .workspace-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 0 10px 30px; }
 .workspace-header h1 { font: 700 clamp(34px, 2.8vw, 45px)/1.12 var(--font-family); letter-spacing: -.02em; }
@@ -578,13 +585,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .account-cover h1 { color: var(--ink); font: 700 clamp(34px, 2.8vw, 45px)/1.12 var(--font-family); letter-spacing: -.02em; }
 .account-cover p { margin-top: 7px; color: #1a2a44; font-size: clamp(15px, 1.2vw, 20px); }
 .account-identity { padding: clamp(20px, 1.5vw, 25px) 12px 24px; }
-.account-identity-row { display: flex; align-items: center; gap: clamp(20px, 2vw, 36px); }
-.account-avatar-wrap { position: relative; flex-shrink: 0; align-self: center; }
-.account-avatar-wrap .avatar { width: clamp(136px, 11.4vw, 192px); height: clamp(136px, 11.4vw, 192px); font-size: clamp(40px, 4vw, 64px); border: 5px solid #fdfdff; box-shadow: 0 6px 18px #102c4b25; background: radial-gradient(ellipse at 30% 17%, #a7beda, #345172 72%); }
+.account-identity-row { display: grid; grid-template-columns: max-content minmax(0, 650px); grid-template-rows: auto auto; align-items: center; column-gap: clamp(20px, 2vw, 36px); }
+.account-avatar-wrap { position: relative; grid-column: 1; grid-row: 1 / 3; align-self: center; justify-self: start; }
+.account-avatar-wrap .avatar { display: grid; width: clamp(136px, 11.4vw, 192px); height: clamp(136px, 11.4vw, 192px); font-size: clamp(40px, 4vw, 64px); border: 5px solid #fdfdff; box-shadow: 0 6px 18px #102c4b25; background: radial-gradient(ellipse at 30% 17%, #a7beda, #345172 72%); }
 .account-camera { position: absolute; right: 3px; bottom: 4px; display: grid; place-items: center; width: clamp(40px, 3vw, 52px); height: clamp(40px, 3vw, 52px); border: 2px solid #fff; border-radius: 50%; background: #f4f7fd; color: var(--ink); box-shadow: 0 3px 10px #102c4b24; transition: background .18s ease, transform .18s ease; }
 .account-camera:hover:not(:disabled) { transform: translateY(-2px); background: #fff; }
 .account-camera:disabled { opacity: .65; cursor: default; }
 .account-name { min-width: 0; max-width: 650px; overflow-wrap: anywhere; }
+.account-photo-controls { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
 .account-name-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; }
 .account-name h2 { font: 700 clamp(25px, 2.45vw, 37px)/1.15 var(--font-family); letter-spacing: -.02em; }
 .account-name > p { margin-top: 5px; color: var(--ink); font-size: clamp(15px, 1.22vw, 20px); }
@@ -594,7 +602,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .account-identity-actions .button-secondary { color: var(--ink); background: #f7f8ffdd; }
 .account-photo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 15px; margin-top: 10px; font-size: 14px; }
 .account-photo-meta .text-button { font-size: 13px; }
-.account-name .account-photo-message { margin-top: 5px; font-size: 13px; }
+.account-photo-message { margin-top: 5px; font-size: 13px; }
 .account-photo-message .text-button { font-size: 13px; }
 .account-content { margin-top: 4px; }
 .account-tab-rail { display: flex; border-bottom: 1px solid #d5deef; margin-bottom: 23px; }
@@ -666,47 +674,84 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .event-skeleton-button { width: 46px; height: 27px; border-radius: 999px; }
 .event-list-skeletons { display: grid; gap: 10px; }
 .event-list-skeletons .event-card { min-height: 105px; }
-.account-name-loading { display: grid; gap: 13px; flex: 1; max-width: 300px; }
+.account-name-loading { display: grid; gap: 13px; max-width: 300px; }
 .account-skeleton-name { width: min(240px, 100%); height: 33px; }
 .account-skeleton-email { width: min(205px, 100%); height: 17px; }
 .account-skeleton-action { width: 140px; height: 45px; border-radius: 999px; }
+.account-skeleton-meta { width: min(100%, 160px); height: 14px; }
+.account-skeleton-meta:last-child { width: min(100%, 90px); }
 .account-loading-card .account-skeleton-field { height: 68px; width: 100%; border-radius: 15px; }
 @media (max-width: 950px) { .event-grid-skeletons .event-card-skeleton:nth-child(3) { display: none; } }
-@media (max-width: 570px) { .event-grid-skeletons .event-card-skeleton:nth-child(n+2) { display: none; } .account-name-loading { flex: 1; } }
+@media (max-width: 570px) { .event-grid-skeletons .event-card-skeleton:nth-child(n+2) { display: none; } }
 @media (max-width: 1080px) {
   .account-details-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
   .hero.workspace-hero { min-height: 72px; }
+}
+@media (max-width: 850px) {
   .account-page { padding-block: 0 28px; }
-  .workspace-page-active::before { height: 385px; background-position: 64% top; background-image: linear-gradient(90deg, #eef2fded, #eef2fd9c 55%, #eef2fd28), url('../assets/winter-hero.jpg'); }
   .account-cover { padding: 0; }
-  .account-cover h1 { font-size: 32px; }
-  .account-identity { padding-inline: 0; padding-block: 22px 19px; }
-  .account-identity-row { align-items: flex-start; gap: 14px; }
-  .account-avatar-wrap { align-self: flex-start; }
-  .account-avatar-wrap .avatar { width: 100px; height: 100px; font-size: 32px; }
-  .account-camera { width: 33px; height: 33px; right: 0; bottom: 0; }
-  .account-camera svg { width: 15px; height: 15px; }
-  .account-name h2 { font-size: 25px; }
-  .account-name > p { font-size: 14px; }
-  .account-identity-actions { gap: 8px; margin-top: 11px; }
-  .account-identity-actions .button { min-height: 40px; padding-inline: 13px; font-size: 14px; }
-  .account-photo-meta { font-size: 12px; }
-  .account-card { gap: 15px; border-radius: 19px; }
-  .account-tab-rail { margin-bottom: 17px; }
-  .account-current-tab { min-height: 46px; }
+  .account-cover h1 { font-size: 30px; }
+  .account-cover p { font-size: 14px; line-height: 1.45; }
+  .account-identity { margin-block: 16px 18px; padding: 14px; border: 1px solid #fffe; border-radius: 19px; background: linear-gradient(145deg, #f9fbfff2, #eef3fcee); box-shadow: 0 7px 19px #253b691a; }
+  .account-identity-row { grid-template-columns: max-content minmax(0, 1fr); gap: 13px; }
+  .account-avatar-wrap { grid-row: 1; }
+  .account-avatar-wrap .avatar { width: 88px; height: 88px; font-size: 30px; border-width: 3px; }
+  .account-camera { width: 36px; height: 36px; right: -2px; bottom: -2px; }
+  .account-camera svg { width: 17px; height: 17px; }
+  .account-name-line { gap: 5px 9px; }
+  .account-name h2 { font-size: 23px; }
+  .account-name > p { margin-top: 4px; font-size: 14px; line-height: 1.35; }
+  .account-name .account-verified { padding: 4px 9px; font-size: 12px; }
+  .account-name .account-verified svg { width: 14px; height: 14px; }
+  .account-photo-controls { grid-column: 1 / -1; }
+  .account-identity-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 0; }
+  .account-identity-actions .button { width: 100%; min-height: 44px; padding: 8px 9px; gap: 6px; font-size: 14px; white-space: nowrap; }
+  .account-identity-actions .button svg { width: 18px; height: 18px; }
+  .account-skeleton-action { width: 100%; height: 44px; }
+  .account-photo-meta { justify-content: space-between; gap: 3px 10px; min-height: 32px; margin-top: 9px; font-size: 12px; line-height: 1.4; }
+  .account-photo-meta .text-button { min-height: 32px; font-size: 12px; }
+  .account-card { padding: 14px; gap: 14px; border-radius: 18px; }
+  .account-tab-rail { margin-bottom: 12px; }
+  .account-current-tab { min-height: 42px; padding-inline: 16px; font-size: 15px; gap: 7px; }
+  .account-current-tab svg { width: 20px; height: 20px; }
   .account-info-grid { gap: 10px; }
-  .account-details-heading h2 { font-size: 22px; gap: 8px; }
-  .account-details-heading h2 svg { width: 25px; }
-  .account-edit-button { font-size: 13px; padding-inline: 11px; min-height: 37px; }
+  .account-details-grid { gap: 14px; }
+  .account-details-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .account-details-heading h2 { font-size: 19px; gap: 6px; }
+  .account-details-heading h2 svg { width: 22px; height: 22px; }
+  .account-edit-button { font-size: 13px; padding-inline: 10px; min-height: 44px; gap: 5px; }
+  .account-edit-button svg { width: 16px; height: 16px; }
+  .account-info-field { min-height: 62px; padding: 10px 9px 10px 46px; border-radius: 12px; }
+  .account-field-icon { width: 30px; height: 30px; left: 8px; }
+  .account-field-icon svg { width: 18px; height: 18px; }
+  .account-info-field dt { font-size: 12px; }
+  .account-info-field dd { font-size: 14px; }
+  .account-info-field[data-field='email'], .account-info-field[data-field='phone_number'], .account-compact-wide-field { grid-column: 1 / -1; }
+  .account-completeness { gap: 17px; }
+  .account-completeness-heading { gap: 11px; }
+  .account-completeness-heading p { font-size: 14px; }
+  .account-checklist { gap: 12px; }
 }
 @media (max-width: 520px) {
-  .account-info-grid, .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .account-info-field { min-height: 65px; }
-  .account-details-heading h2 { font-size: 20px; }
-  .account-avatar-wrap .avatar { width: 84px; height: 84px; font-size: 28px; }
+  .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
   .account-name h2 { font-size: 22px; }
+  .account-avatar-wrap .avatar { width: 82px; height: 82px; font-size: 28px; }
+  .account-form-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-form-actions .button { min-width: 0; min-height: 44px; padding-inline: 10px; }
+}
+@media (max-width: 359px) {
+  .account-identity { padding: 11px; }
+  .account-identity-row { gap: 10px; }
+  .account-avatar-wrap .avatar { width: 70px; height: 70px; font-size: 25px; }
+  .account-camera { width: 32px; height: 32px; }
+  .account-name h2 { font-size: 20px; }
+  .account-name > p { font-size: 13px; }
+  .account-identity-actions .button { font-size: 13px; padding-inline: 6px; gap: 5px; }
+  .account-identity-actions .button svg { width: 16px; height: 16px; }
+  .account-info-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-details-heading h2 { font-size: 17px; }
 }
 .toast { position: fixed; inset: auto 20px 20px auto; z-index: 5; display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border-radius: 12px; background: #163b39; color: #f7fff9; box-shadow: var(--card-shadow); font-size: 14px; }
 .toast .icon-button { min-width: 30px; min-height: 30px; }
@@ -758,7 +803,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .profile-button { min-height: 44px; padding: 4px 10px 4px 5px; gap: 7px; font-size: 14px; }
   .profile-button .avatar { width: 33px; height: 33px; font-size: 11px; }
   .hero { min-height: 298px; }
-  .hero::before { inset-block-end: -65px; background-position: left top, 61% top; background-image: linear-gradient(90deg, #dce7fae6, #dce7fa8f 47%, #dce7fa14 86%), url('../assets/winter-hero.jpg'); mask-image: linear-gradient(#000 56%, transparent); }
+  .dashboard-banner { height: 363px; mask-image: linear-gradient(#000 56%, transparent); }
+  .dashboard-banner::before { width: 100vw; background-position: left top, 61% top; background-image: linear-gradient(90deg, #dce7fae6, #dce7fa8f 47%, #dce7fa14 86%), url('../assets/winter-hero.jpg'); }
   .hero-copy { padding-top: 83px; padding-left: var(--gutter); }
   .hero h1 { font-size: 41px; }
   .hero-actions { gap: 9px; }
