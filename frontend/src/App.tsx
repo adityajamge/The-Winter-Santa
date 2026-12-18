@@ -338,7 +338,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         </section>
 
         {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense>
-          : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} canInvite={inviteableEvents.length > 0} onCreate={() => openPanel('create')} onInvite={() => openPanel('invite')} onView={(id) => openPanel('event', id)} />
+          : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} onCreate={() => openPanel('create')} onInvite={(id) => openPanel('invite', id)} onView={(id) => openPanel('event', id)} onWishlist={signedIn ? (id) => openPanel('wishlist', id) : undefined} />
           : route === wishlistRoute ? <WishlistPage events={signedIn ? events : []} loading={signedIn && eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} selectedId={wishlistEventId} onSelect={selectWishlistEvent} onViewEvent={viewWishlistEvent} onBrowseEvents={(event) => followPage(event, eventsRoute)} />
           : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">

@@ -529,23 +529,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .workspace-empty p { color: var(--muted); max-width: 430px; line-height: 1.5; }
 .workspace-empty-icon, .workspace-section-icon { display: grid; place-items: center; flex-shrink: 0; width: 60px; height: 60px; border-radius: 19px; color: var(--berry); background: #f4e4e9; }
 .workspace-empty .button { margin-top: 6px; }
-.workspace-event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
-.workspace-event-card { min-width: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 340px; border: 1px solid #ffffffd9; border-radius: 22px; background: linear-gradient(150deg, #f9fbff, #edf2fb); box-shadow: var(--card-shadow); }
-.workspace-event-cover { position: relative; display: block; width: 100%; height: clamp(145px, 12vw, 190px); flex-shrink: 0; overflow: hidden; }
-.workspace-event-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 48%; }
-.workspace-event-role { position: absolute; top: 12px; right: 12px; padding: 6px 11px; border-radius: 999px; background: #f7f9ffee; color: #1d3557; font-size: 12px; font-weight: 700; box-shadow: 0 3px 9px #14264b29; }
-.workspace-event-body { display: flex; flex-direction: column; flex: 1; gap: 12px; padding: 19px; }
-.workspace-event-body h3 { font: 700 clamp(20px, 1.6vw, 24px)/1.2 var(--font-family); overflow-wrap: anywhere; }
-.workspace-event-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding-block: 13px; border-top: 1px solid #dce5f4; }
-.workspace-event-facts div { min-width: 0; }
-.workspace-event-facts dt { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; color: #53657e; font-size: 11px; font-weight: 600; }
-.workspace-event-facts dt svg { flex-shrink: 0; color: var(--berry); }
-.workspace-event-facts dd { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
-.workspace-event-view { margin-top: auto; min-height: 44px; justify-content: space-between; font-size: 15px; padding-inline: 15px; }
-.workspace-event-skeleton .workspace-event-cover { border-radius: 0; }
-.workspace-event-skeleton-title { width: 80%; height: 25px; }
-.workspace-event-skeleton-line { width: 66%; height: 38px; }
-.workspace-event-skeleton-action { margin-top: auto; width: 100%; height: 44px; border-radius: 999px; }
 .wishlist-page .workspace-header { padding-bottom: 24px; }
 .wishlist-page > .panel-stack { gap: 17px; }
 .wishlist-event-picker { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 22px; }
@@ -576,7 +559,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .wishlist-skeleton-field { width: 100%; height: 51px; }
 .wishlist-skeleton-button { width: 135px; height: 40px; border-radius: 999px; }
 @media (max-width: 1080px) {
-  .workspace-event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wishlist-editor-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
@@ -585,14 +567,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .workspace-header h1 { font-size: 32px; }
   .workspace-actions .button, .workspace-header > .button { font-size: 14px; min-height: 43px; padding-inline: 16px; }
   .workspace-events { padding-top: 5px; }
-  .workspace-event-grid { gap: 13px; }
   .workspace-card { border-radius: 17px; }
 }
 @media (max-width: 580px) {
-  .workspace-event-grid { grid-template-columns: minmax(0, 1fr); }
-  .workspace-event-skeleton:nth-child(n+2) { display: none; }
-  .workspace-event-cover { height: 153px; }
-  .workspace-event-body { padding: 15px; }
   .wishlist-overview { align-items: flex-start; gap: 15px; }
   .wishlist-readiness { width: 100%; padding-top: 12px; border-top: 1px solid #dce5f3; }
   .wishlist-event-picker { gap: 10px; }

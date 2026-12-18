@@ -1,6 +1,6 @@
 import { Button } from '../components/Button';
 import { useState } from 'react';
-import { Ban, CalendarDays, CircleCheck, Leaf } from 'lucide-react';
+import { Ban, CalendarDays, Check, CircleCheck, Leaf, LockKeyhole } from 'lucide-react';
 import type { EventStatus, LifecycleAction, RegistrationState } from '../../../backend/src/exchanges-contract';
 import { EventsApiError, updateLifecycle } from './events-api';
 import type { Exchange } from './model';
@@ -17,8 +17,9 @@ export function EventStatusBadge({ status }: { status: EventStatus }) {
   return <span className={`event-status status-${status}`}><Icon size={15} aria-hidden="true" /> {label}</span>;
 }
 
-export function RegistrationBadge({ state }: { state: RegistrationState }) {
-  return <span className={`event-status registration-${state}`}>Registration {state}</span>;
+export function RegistrationBadge({ state, showIcon = false }: { state: RegistrationState; showIcon?: boolean }) {
+  const Icon = state === 'open' ? Check : LockKeyhole;
+  return <span className={`event-status registration-${state}`}>{showIcon && <Icon size={15} aria-hidden="true" />}Registration {state}</span>;
 }
 
 const actionDetails = {
