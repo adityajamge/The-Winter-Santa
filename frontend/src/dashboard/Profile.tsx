@@ -14,8 +14,6 @@ const profileFields = [
 
 const defaultTimeZone = 'Asia/Kolkata';
 const timeZones = [defaultTimeZone, ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== defaultTimeZone && zone !== 'Asia/Calcutta')];
-type VerifyKey = 'email' | 'phone_number';
-
 function displayError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
@@ -107,7 +105,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
   const [draft, setDraft] = useState<FetchUserAttributesOutput & { zoneinfo: string }>(() => ({ ...attributes, zoneinfo: attributes.zoneinfo || defaultTimeZone }));
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [pending, setPending] = useState<VerifyKey[]>([]);
+  const [pendingEmailVerification, setPendingEmailVerification] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
@@ -130,12 +128,12 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
         return;
       }
       const result = await updateUserAttributes({ userAttributes: changes });
-      const verification = (['email', 'phone_number'] as const).filter((key) => result[key]?.nextStep.updateAttributeStep === 'CONFIRM_ATTRIBUTE_WITH_CODE');
-      setPending(verification);
+      const verification = result.email?.nextStep.updateAttributeStep === 'CONFIRM_ATTRIBUTE_WITH_CODE';
+      setPendingEmailVerification(verification);
       const updated = await fetchUserAttributes();
       onSave(updated);
-      if (!verification.length) setEditing(false);
-      setFeedback(verification.length ? 'Confirm your updated contact details using the codes sent to you.' : 'Profile saved.');
+      if (!verification) setEditing(false);
+      setFeedback(verification ? 'Confirm your updated email address using the code sent to you.' : 'Profile saved.');
     } catch (failure) {
       setError(displayError(failure, 'Could not save your profile.'));
     } finally {
@@ -143,32 +141,32 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     }
   }
 
-  async function verify(event: FormEvent<HTMLFormElement>, key: VerifyKey) {
+  async function verifyEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget).get('code') ?? '').trim();
     setBusy(true);
     setError('');
     setFeedback('');
     try {
-      await confirmUserAttribute({ userAttributeKey: key, confirmationCode: code });
+      await confirmUserAttribute({ userAttributeKey: 'email', confirmationCode: code });
       onSave(await fetchUserAttributes());
-      setPending((current) => current.filter((attribute) => attribute !== key));
-      if (pending.length === 1) setEditing(false);
-      setFeedback(`${key === 'email' ? 'Email address' : 'Phone number'} verified.`);
+      setPendingEmailVerification(false);
+      setEditing(false);
+      setFeedback('Email address verified.');
     } catch (failure) {
-      setError(displayError(failure, 'Could not verify your contact details.'));
+      setError(displayError(failure, 'Could not verify your email address.'));
     } finally {
       setBusy(false);
     }
   }
 
-  async function sendCode(key: VerifyKey) {
+  async function sendEmailCode() {
     setBusy(true);
     setError('');
     setFeedback('');
     try {
-      await sendUserAttributeVerificationCode({ userAttributeKey: key });
-      setPending((current) => current.includes(key) ? current : [...current, key]);
+      await sendUserAttributeVerificationCode({ userAttributeKey: 'email' });
+      setPendingEmailVerification(true);
       setFeedback('A verification code has been sent.');
     } catch (failure) {
       setError(displayError(failure, 'Could not send a verification code.'));
@@ -177,7 +175,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     }
   }
 
-  const unverified = (['email', 'phone_number'] as const).filter((key) => attributes[key] && attributes[`${key}_verified`] !== 'true' && !pending.includes(key));
+  const unverifiedEmail = Boolean(attributes.email && attributes.email_verified !== 'true' && !pendingEmailVerification);
 
   function startEditing() {
     setDraft({ ...attributes, zoneinfo: attributes.zoneinfo || defaultTimeZone });
@@ -198,7 +196,7 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
         <input name={field.key} type={'type' in field ? field.type : 'text'} autoComplete={field.autoComplete} maxLength={256} required={'required' in field}
           autoFocus={field.key === 'given_name'}
           pattern={field.key === 'phone_number' ? '\\+[1-9][0-9]{6,14}' : undefined} placeholder={field.key === 'phone_number' ? '+919876543210' : undefined}
-          disabled={busy || pending.length > 0} value={draft[field.key] ?? ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
+          disabled={busy || pendingEmailVerification} value={draft[field.key] ?? ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
       </label>
     );
   }
@@ -220,38 +218,38 @@ function ProfileDetails({ attributes, onSave }: { attributes: FetchUserAttribute
     <section className="account-card account-details" aria-labelledby="details-heading">
       <header className="account-details-heading">
         <h2 id="details-heading"><UserRound size={29} /> Personal information</h2>
-        {!editing && <button type="button" className="account-edit-button" disabled={busy || pending.length > 0} onClick={startEditing}><Pencil size={19} /> Edit profile</button>}
+        {!editing && <button type="button" className="account-edit-button" disabled={busy || pendingEmailVerification} onClick={startEditing}><Pencil size={19} /> Edit profile</button>}
       </header>
       {editing ? <form className="panel-form account-form" onSubmit={save}>
         <div className="form-grid">
           {profileFields.map(fieldInput)}
           <label className="account-wide-field">Time zone
-            <select value={draft.zoneinfo} disabled={busy || pending.length > 0} onChange={(event) => setDraft((current) => ({ ...current, zoneinfo: event.target.value }))}>
+            <select value={draft.zoneinfo} disabled={busy || pendingEmailVerification} onChange={(event) => setDraft((current) => ({ ...current, zoneinfo: event.target.value }))}>
               {!timeZones.includes(draft.zoneinfo) && <option value={draft.zoneinfo}>{draft.zoneinfo}</option>}
               {timeZones.map((zone) => <option key={zone} value={zone}>{zone === defaultTimeZone ? 'India Standard Time (Asia/Kolkata)' : zone.replaceAll('_', ' ')}</option>)}
             </select>
           </label>
         </div>
         <div className="account-form-actions">
-          <button className="button button-secondary" type="button" disabled={busy || pending.length > 0} onClick={cancelEditing}>Cancel</button>
-          <button className="button button-primary" type="submit" disabled={busy || pending.length > 0}><Check size={18} /> {busy ? 'Please wait…' : 'Save changes'}</button>
+          <button className="button button-secondary" type="button" disabled={busy || pendingEmailVerification} onClick={cancelEditing}>Cancel</button>
+          <button className="button button-primary" type="submit" disabled={busy || pendingEmailVerification}><Check size={18} /> {busy ? 'Please wait…' : 'Save changes'}</button>
         </div>
       </form> : <>
         <dl className="account-info-grid">
           {profileFields.map(fieldValue)}
           <div className="account-info-field account-wide-field"><dt><span className="account-field-icon"><Clock3 size={22} aria-hidden="true" /></span>Time zone</dt><dd className={attributes.zoneinfo ? undefined : 'account-info-empty'}>{attributes.zoneinfo === defaultTimeZone ? 'India Standard Time (Asia/Kolkata)' : attributes.zoneinfo?.replaceAll('_', ' ') || 'Not set'}</dd></div>
         </dl>
-        {unverified.map((key) => <button key={key} type="button" className="text-button" disabled={busy} onClick={() => sendCode(key)}>Verify {key === 'email' ? 'email address' : 'phone number'}</button>)}
+        {unverifiedEmail && <button type="button" className="text-button" disabled={busy} onClick={sendEmailCode}>Verify email address</button>}
       </>}
-      {pending.map((key) => (
-        <form key={key} className="panel-form account-card account-verification" onSubmit={(event) => verify(event, key)}>
-          <label>Verification code for {key === 'email' ? 'email address' : 'phone number'}<input name="code" inputMode="numeric" autoComplete="one-time-code" required disabled={busy} /></label>
+      {pendingEmailVerification && (
+        <form className="panel-form account-card account-verification" onSubmit={verifyEmail}>
+          <label>Email verification code<input name="code" inputMode="numeric" autoComplete="one-time-code" required disabled={busy} /></label>
           <div className="account-form-actions">
             <button className="button button-primary button-small" type="submit" disabled={busy}>Confirm code</button>
-            <button className="text-button" type="button" disabled={busy} onClick={() => sendCode(key)}>Resend code</button>
+            <button className="text-button" type="button" disabled={busy} onClick={sendEmailCode}>Resend code</button>
           </div>
         </form>
-      ))}
+      )}
       {error && <p role="alert" className="form-error">{error}</p>}
       {feedback && <p role="status" className="account-success">{feedback}</p>}
     </section>
