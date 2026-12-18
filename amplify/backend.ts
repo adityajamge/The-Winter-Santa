@@ -1,9 +1,11 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { RemovalPolicy } from 'aws-cdk-lib';
-import { CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2';
+import { ArnFormat, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { giftConciergePath, novaMicroModelId, novaMicroProfileId, novaMicroProfileRegions } from '../backend/src/concierge-contract.ts';
 import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
@@ -49,6 +51,12 @@ httpApi.addRoutes({ path: eventDetailsPath, methods: [HttpMethod.GET], integrati
 httpApi.addRoutes({ path: eventLifecyclePath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventWishlistPath, methods: [HttpMethod.GET, HttpMethod.PUT], integration });
 httpApi.addRoutes({ path: eventReadinessPath, methods: [HttpMethod.PUT], integration });
+const conciergeRoutes = httpApi.addRoutes({ path: giftConciergePath, methods: [HttpMethod.POST], integration });
+const apiStage = httpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
+if (apiStage) {
+  apiStage.routeSettings = { [`POST ${giftConciergePath}`]: { throttlingRateLimit: 2, throttlingBurstLimit: 5 } };
+  apiStage.node.addDependency(...conciergeRoutes);
+}
 httpApi.addRoutes({ path: eventInvitationPath, methods: [HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE], integration });
 httpApi.addRoutes({ path: invitationJoinPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventParticipantsPath, methods: [HttpMethod.GET], integration });
@@ -80,6 +88,21 @@ table.grant(backend.apiFunction.resources.lambda,
 backend.apiFunction.addEnvironment('EVENTS_TABLE_NAME', table.tableName);
 backend.apiFunction.addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
 backend.auth.resources.userPool.grant(backend.apiFunction.resources.lambda, 'cognito-idp:ListUsers');
+
+// Mumbai serves Nova Micro through the APAC inference profile. Allow only that profile and its verified model locations.
+const lambda = backend.apiFunction.resources.lambda;
+const lambdaStack = Stack.of(lambda);
+const inferenceProfileArn = lambdaStack.formatArn({
+  service: 'bedrock', resource: 'inference-profile', resourceName: novaMicroProfileId, arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+});
+const modelArns = novaMicroProfileRegions.map((region) => lambdaStack.formatArn({
+  service: 'bedrock', account: '', region, resource: 'foundation-model', resourceName: novaMicroModelId, arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+}));
+lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [inferenceProfileArn] }));
+lambda.addToRolePolicy(new PolicyStatement({
+  actions: ['bedrock:InvokeModel'], resources: modelArns, conditions: { ArnEquals: { 'bedrock:InferenceProfileArn': inferenceProfileArn } },
+}));
+backend.apiFunction.addEnvironment('BEDROCK_MODEL_ID', inferenceProfileArn);
 
 backend.addOutput({
   custom: {

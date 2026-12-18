@@ -2,6 +2,7 @@ import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
 import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
+import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 
 export class EventsApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -38,6 +39,10 @@ function withArtwork(event: SavedExchange): Exchange {
   const index = Number.parseInt(event.id[0], 16) % eventArtwork.length;
   const registrationState = event.status === 'scheduled' ? event.registrationState ?? 'open' : 'closed';
   return { ...event, registrationState, image: eventArtwork[index] ?? eventArtwork[0] };
+}
+
+export function requestGiftIdeas(input: GiftRequest): Promise<GiftResponse> {
+  return requestEvents<GiftResponse>(giftConciergePath, { method: 'POST', body: JSON.stringify(input) });
 }
 
 export async function loadEvents(signal: AbortSignal): Promise<Exchange[]> {

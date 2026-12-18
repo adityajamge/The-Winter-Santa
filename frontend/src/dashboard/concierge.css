@@ -44,6 +44,8 @@
 .concierge-textarea-shell textarea::placeholder { color: #547099; opacity: 1; }
 .concierge-character-count { align-self: flex-end; padding: 0 15px 9px; color: #435b84; font-size: 15px; font-weight: 500; }
 .concierge-form .concierge-generate { justify-self: center; width: min(64%, 475px); min-height: clamp(56px, 4vw, 67px); margin-top: 3px; font-size: clamp(18px, 1.4vw, 24px); background: linear-gradient(165deg, #d10c2d, #a70620 76%); box-shadow: 0 6px 12px #8d183a21, inset 0 1px 2px #ff7691; }
+.concierge-generate-area { display: grid; justify-items: center; gap: 10px; }
+.concierge-usage-hint { color: var(--muted); text-align: center; font-size: 13px; line-height: 1.4; }
 .concierge-generate svg { width: 26px; height: 26px; }
 .concierge-guide { display: flex; flex-direction: column; gap: 15px; padding-top: 9px; }
 .concierge-mascot { display: block; width: 100%; height: auto; aspect-ratio: 2.25; object-fit: cover; border-radius: 13px 13px 0 0; }

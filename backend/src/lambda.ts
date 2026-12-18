@@ -11,6 +11,8 @@ import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } 
 import { isLifecycleAction, updateLifecycle } from './lifecycle.ts';
 import { changeMembership, listParticipants, type MembershipAction } from './participants.ts';
 import { changeWishlist, getWishlist, parseWishlistDraft } from './wishlists.ts';
+import { giftConciergePath } from './concierge-contract.ts';
+import { generateGiftIdeas, parseGiftRequest } from './concierge.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -36,6 +38,7 @@ const privateRoutes = new Set([
   `GET ${eventParticipantsPath}`, ...membershipRoutes.keys(),
   `POST ${eventLifecyclePath}`,
   `GET ${eventWishlistPath}`, `PUT ${eventWishlistPath}`, `PUT ${eventReadinessPath}`,
+  `POST ${giftConciergePath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -77,7 +80,14 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     const claims = event.requestContext.authorizer?.jwt.claims;
     const userId = claims?.sub;
     if (claims?.token_use !== 'access' || typeof userId !== 'string' || !userId) {
-      return json(401, { message: 'Sign in to access your events.' });
+      return json(401, { message: 'Sign in to continue.' });
+    }
+
+    if (routeKey === `POST ${giftConciergePath}`) {
+      const input = event.body && event.body.length <= 4096 ? parseGiftRequest(parseBody(event)) : undefined;
+      if (!input) return json(400, { message: 'Choose a valid interest, enter a whole-rupee budget and keep context within 200 characters.' });
+      const result = await generateGiftIdeas(userId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, result);
     }
 
     if (routeKey === `GET ${eventsPath}`) return json(200, { events: await listExchanges(userId) });
@@ -158,6 +168,6 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     return 'status' in invitation ? json(invitation.status, { message: invitation.message }) : json(200, { invitation });
   } catch (error) {
     console.error('Event request failed', { route: event.routeKey, error: error instanceof Error ? error.name : 'Unknown' });
-    return json(503, { message: 'Events are temporarily unavailable. Try again shortly.' });
+    return json(503, { message: routeKey === `POST ${giftConciergePath}` ? 'Gift suggestions are temporarily unavailable. Try again shortly.' : 'Events are temporarily unavailable. Try again shortly.' });
   }
 }
