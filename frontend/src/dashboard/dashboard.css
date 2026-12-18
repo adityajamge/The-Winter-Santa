@@ -94,6 +94,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background-position: center top;
   background-repeat: no-repeat;
 }
+.dashboard-banner .dashboard-banner-snow { z-index: 1; }
+.dashboard-banner-snow .winter-snowflake::before,
+.sidebar-snow .winter-snowflake::before {
+  background: radial-gradient(circle, #fff 36%, #f4faffef 58%, #f7fbff66 72%, transparent 88%);
+  box-shadow: 0 0 3px #f3f8ffa0, 0 1px 2px #3c578653;
+  animation: winter-snow-sway var(--snow-sway-duration) ease-in-out var(--snow-sway-delay) infinite alternate;
+}
+@keyframes winter-snow-sway {
+  from { transform: translateX(calc(-1 * var(--snow-sway))); }
+  to { transform: translateX(var(--snow-sway)); }
+}
 .dashboard-main:focus { outline: none; }
 
 .sidebar {
@@ -117,13 +128,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   opacity: .44;
   mask-image: radial-gradient(ellipse at top left, #000 8%, transparent 77%);
 }
-.sidebar::after {
+.sidebar::after, .sidebar .sidebar-snow {
   bottom: 0;
   width: 100%;
   aspect-ratio: 2 / 3;
   max-height: min(43dvh, 400px);
+}
+.sidebar::after {
+  z-index: -2;
   background: url('../assets/winter-sidebar.jpg') center bottom / 100% auto no-repeat;
   mask-image: linear-gradient(transparent 5%, #000 63%);
+}
+.sidebar .sidebar-snow {
+  z-index: -1;
+  inset: auto 0 0;
+  opacity: .86;
+  mask-image: linear-gradient(transparent, #000 31%, #000 94%, transparent);
 }
 .sidebar-brand {
   display: flex;
@@ -757,6 +777,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .toast .icon-button { min-width: 30px; min-height: 30px; }
 
 @media (max-width: 1280px) {
+  .dashboard-banner-snow .winter-snowflake:nth-child(n + 41) { display: none; }
   .event-art { width: 38%; }
   .event-card-body { margin-left: 32%; }
   .event-status { padding-inline: 7px; }
@@ -778,6 +799,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 @media (max-width: 950px) {
+  .dashboard-banner-snow .winter-snowflake:nth-child(n + 31) { display: none; }
   .overview { grid-template-columns: minmax(0, 1fr); }
   .stats-card { min-height: 137px; padding: 17px 10px; }
   .concierge-card { min-height: 155px; padding-inline: 23px; }
@@ -791,6 +813,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 7; padding: 0; border: 0; background: #09192c9e; }
   .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 8; width: min(260px, 85vw); min-height: 0; height: 100dvh; overflow-y: auto; visibility: hidden; transform: translateX(-100%); transition: transform .2s; }
   .sidebar-open { visibility: visible; transform: none; }
+  .sidebar:not(.sidebar-open) .sidebar-snow { display: none; }
   .sidebar-brand { font-size: 29px; }
   .sidebar-nav { gap: 5px; }
   .nav-link { min-height: 49px; padding-inline: 19px; }
@@ -805,6 +828,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero { min-height: 298px; }
   .dashboard-banner { height: 363px; mask-image: linear-gradient(#000 56%, transparent); }
   .dashboard-banner::before { width: 100vw; background-position: left top, 61% top; background-image: linear-gradient(90deg, #dce7fae6, #dce7fa8f 47%, #dce7fa14 86%), url('../assets/winter-hero.jpg'); }
+  .dashboard-banner-snow .winter-snowflake:nth-child(n + 23) { display: none; }
   .hero-copy { padding-top: 83px; padding-left: var(--gutter); }
   .hero h1 { font-size: 41px; }
   .hero-actions { gap: 9px; }

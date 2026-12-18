@@ -156,28 +156,6 @@ h1, h2, h3, p { margin: 0; }
   50% { transform: translateY(-6px); }
 }
 
-.winter-snow { position: absolute; inset: 0; }
-.winter-snowflake {
-  position: absolute;
-  inset-block: 0;
-  width: var(--snow-size);
-  animation: winter-snowfall linear infinite;
-}
-.winter-snowflake::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  inset-inline: 0;
-  height: var(--snow-size);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 4px #e8f4ff80, 0 1px 2px #405d8c52;
-}
-@keyframes winter-snowfall {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(var(--snow-drift), 105%, 0); }
-}
-
 .landing-intro { padding-block: clamp(110px, 13svh, 136px) clamp(48px, 7svh, 76px); }
 .landing-intro h1 { font: 740 clamp(43px, 5.15vw, 76px)/1.08 var(--font-family); letter-spacing: -.035em; }
 .landing-intro h1 span { display: block; color: var(--landing-berry); }
@@ -221,7 +199,7 @@ h1, h2, h3, p { margin: 0; }
   .landing-brand img { width: 44px; height: 35px; }
   .winter-berries { top: 5%; left: auto; right: -6%; width: clamp(138px, 36vw, 245px); }
   .winter-santa-flight { top: 74px; }
-  .winter-snowflake:nth-child(4n + 2) { display: none; }
+  .winter-scene .winter-snowflake:nth-child(4n + 2) { display: none; }
   .landing-steps-grid { grid-template-columns: 1fr; }
   .landing-step { padding: 19px; }
   .landing-step h3 { margin-top: 11px; }
@@ -251,6 +229,4 @@ h1, h2, h3, p { margin: 0; }
   .winter-chimney-smoke::before, .winter-smoke-wisp { animation: none; }
   .winter-santa-flight { left: auto; right: 15%; animation: none; }
   .winter-santa-flight img { animation: none; }
-  .winter-snow { display: none; }
-  .winter-snowflake { animation: none; }
 }

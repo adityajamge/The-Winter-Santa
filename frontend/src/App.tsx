@@ -1,4 +1,5 @@
 import { Button, ButtonLink } from './components/Button';
+import { Snowfall } from './components/Snowfall';
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
@@ -295,6 +296,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       <a className="skip-link" href="#dashboard">Skip to dashboard</a>
       {menuOpen && <Button type="button" className="nav-backdrop" onClick={closeMenu} aria-label="Close navigation" />}
       <aside className={`sidebar${menuOpen ? ' sidebar-open' : ''}`} id="dashboard-sidebar">
+        <Snowfall count={18} className="sidebar-snow" />
         <a href="/" className="sidebar-brand" aria-label="The Winter Santa home">
           <img src={santaCap} alt="" width="94" height="70" />
           <span><small>The</small>Winter Santa</span>
@@ -313,7 +315,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       </aside>
 
       <main className="dashboard-main" id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
-        <div className="dashboard-banner" aria-hidden="true" />
+        <div className="dashboard-banner" aria-hidden="true"><Snowfall count={52} className="dashboard-banner-snow" /></div>
         <section className={`hero${showingDashboard ? '' : ' workspace-hero'}`} aria-labelledby={showingDashboard ? 'welcome-heading' : showingProfile ? 'profile-heading' : route === eventsRoute ? 'my-events-heading' : 'wishlist-heading'}>
           <header className="dashboard-topbar">
             <Button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></Button>
