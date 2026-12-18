@@ -1,0 +1,109 @@
+.concierge-page .concierge-page-header {
+  padding: clamp(10px, 1.3vw, 21px) 10px clamp(26px, 3vw, 44px);
+}
+.concierge-page .workspace-header h1 {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 21px);
+  color: #111e35;
+  font-size: clamp(35px, 3.2vw, 55px);
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.concierge-page-header h1 svg {
+  flex-shrink: 0;
+  width: clamp(40px, 3.65vw, 61px);
+  height: auto;
+  color: #b70826;
+  stroke-width: 1.9;
+}
+.concierge-page .workspace-header p { max-width: 850px; margin-top: 18px; font-size: clamp(15px, 1.25vw, 20px); color: var(--ink); }
+.concierge-layout { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: clamp(15px, 1.2vw, 20px); align-items: stretch; }
+.concierge-page .workspace-card { background: linear-gradient(145deg, #fafbfff2, #edf2fcf5); border-color: #ffffffdc; }
+.concierge-form-card, .concierge-guide { padding: clamp(21px, 2vw, 31px); }
+.concierge-form-card { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(27px, 3vw, 40px); }
+.concierge-form-heading { display: flex; align-items: flex-start; gap: clamp(13px, 1.25vw, 21px); }
+.concierge-feature-icon { display: grid; place-items: center; width: clamp(53px, 4.5vw, 78px); aspect-ratio: 1; flex-shrink: 0; border-radius: 19px; background: linear-gradient(145deg, #fce6ee, #f7dfe9); color: #b50020; }
+.concierge-feature-icon svg { width: 54%; height: 54%; stroke-width: 2; }
+.concierge-form-heading h2, .concierge-guide h2, .concierge-results h2 { color: var(--ink); font-size: clamp(23px, 1.9vw, 32px); line-height: 1.16; font-weight: 750; letter-spacing: -.026em; }
+.concierge-form-heading p { margin-top: 8px; color: var(--muted); font-size: clamp(15px, 1.14vw, 19px); line-height: 1.5; }
+.concierge-form { display: grid; gap: clamp(21px, 1.8vw, 30px); }
+.concierge-field-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(15px, 1.5vw, 26px); }
+.concierge-field { display: grid; gap: 10px; min-width: 0; color: var(--ink); font-size: clamp(15px, 1.12vw, 18px); font-weight: 700; }
+.concierge-input-shell, .concierge-textarea-shell { display: flex; position: relative; align-items: stretch; min-width: 0; border: 1.5px solid #cbd7ef; border-radius: 17px; background: #ffffffc4; overflow: hidden; box-shadow: 0 1px 2px #6a84ba09; }
+.concierge-input-shell:focus-within, .concierge-textarea-shell:focus-within { outline: 2px solid #7198cc; outline-offset: 2px; }
+.concierge-input-icon { display: grid; place-items: center; flex: 0 0 clamp(42px, 3.15vw, 54px); color: #536f9e; background: linear-gradient(135deg, #edf2fd, #e8edf9); }
+.concierge-input-shell select, .concierge-input-shell input, .concierge-textarea-shell textarea { display: block; width: 100%; min-width: 0; min-height: clamp(49px, 3.15vw, 56px); border: 0; outline: 0; padding: 10px 12px; color: var(--ink); background: transparent; font: 500 clamp(16px, 1.18vw, 19px)/1.4 var(--font-family); }
+.concierge-input-shell input:focus-visible, .concierge-input-shell select:focus-visible, .concierge-textarea-shell textarea:focus-visible { outline: 0; }
+.concierge-input-shell select { appearance: none; padding-right: 35px; cursor: pointer; }
+.concierge-select-arrow { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); pointer-events: none; }
+.concierge-context-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.concierge-context-label > span { font-weight: 500; }
+.concierge-textarea-shell { flex-direction: column; }
+.concierge-textarea-shell textarea { padding: 13px 16px 5px; min-height: clamp(85px, 6vw, 104px); resize: vertical; }
+.concierge-textarea-shell textarea::placeholder { color: #547099; opacity: 1; }
+.concierge-character-count { align-self: flex-end; padding: 0 15px 9px; color: #435b84; font-size: 15px; font-weight: 500; }
+.concierge-form .concierge-generate { justify-self: center; width: min(64%, 475px); min-height: clamp(56px, 4vw, 67px); margin-top: 3px; font-size: clamp(18px, 1.4vw, 24px); background: linear-gradient(165deg, #d10c2d, #a70620 76%); box-shadow: 0 6px 12px #8d183a21, inset 0 1px 2px #ff7691; }
+.concierge-generate svg { width: 26px; height: 26px; }
+.concierge-guide { display: flex; flex-direction: column; gap: 15px; padding-top: 9px; }
+.concierge-mascot { display: block; width: 100%; height: auto; aspect-ratio: 2.25; object-fit: cover; border-radius: 13px 13px 0 0; }
+.concierge-guide h2 { padding-top: 15px; border-top: 1px solid #cbd8ed; }
+.concierge-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(13px, 1.45vw, 22px); }
+.concierge-steps li { display: flex; align-items: flex-start; min-width: 0; gap: clamp(12px, 1.3vw, 19px); }
+.concierge-steps .concierge-feature-icon { width: clamp(47px, 3.75vw, 65px); border-radius: 17px; }
+.concierge-steps h3 { margin: 2px 0 4px; font-size: clamp(18px, 1.24vw, 22px); font-weight: 750; line-height: 1.2; letter-spacing: -.015em; }
+.concierge-steps p { color: var(--muted); font-size: clamp(14px, 1.08vw, 18px); line-height: 1.4; }
+.concierge-results { display: grid; gap: 18px; margin-top: 20px; }
+.concierge-results h2 { display: flex; align-items: center; gap: 10px; }
+.concierge-results h2 svg { color: var(--berry); }
+.concierge-results header p, .concierge-save-target p, .concierge-no-results { margin-top: 7px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.concierge-save-target .concierge-field { max-width: 340px; font-size: 15px; }
+.concierge-save-target select { background: #fff; border: 1px solid #cbd7ef; border-radius: 13px; padding: 10px 12px; min-height: 44px; min-width: 0; color: var(--ink); }
+.concierge-results-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.concierge-results-list li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 15px; padding: 17px; border: 1px solid #dce5f4; border-radius: 17px; background: #f9fbffad; }
+.concierge-results-list .concierge-feature-icon { width: 48px; border-radius: 13px; }
+.concierge-result-copy { flex: 1; min-width: 110px; }
+.concierge-result-copy h3 { font-size: 19px; font-weight: 700; }
+.concierge-result-copy p { color: var(--muted); font-size: 14px; line-height: 1.4; margin: 5px 0; }
+.concierge-result-copy strong { display: block; color: var(--berry); font-size: 17px; }
+.concierge-save { margin-left: auto; font-size: 14px; padding: 9px 14px; min-height: 42px; }
+.concierge-save-feedback { color: #17653e; font-size: 15px; }
+
+@media (max-width: 1200px) {
+  .concierge-form .concierge-generate { width: min(84%, 475px); }
+  .concierge-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .concierge-form-card, .concierge-guide { padding: 19px; }
+  .concierge-field-grid { gap: 12px; }
+  .concierge-input-icon { flex-basis: 39px; }
+}
+@media (max-width: 1120px) and (min-width: 851px), (max-width: 800px) {
+  .concierge-layout { grid-template-columns: minmax(0, 1fr); }
+  .concierge-guide { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: start; column-gap: 20px; }
+  .concierge-mascot { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  .concierge-guide h2 { grid-column: 2; padding: 0; border: 0; }
+  .concierge-steps { grid-column: 2; }
+}
+@media (max-width: 580px) {
+  .concierge-page .concierge-page-header { padding: 7px 0 22px; }
+  .concierge-page .workspace-header h1 { font-size: clamp(25px, 7.2vw, 35px); gap: 9px; }
+  .concierge-page-header h1 svg { width: 36px; }
+  .concierge-page .workspace-header p { margin-top: 10px; font-size: 15px; }
+  .concierge-form-card, .concierge-guide { padding: 17px; }
+  .concierge-form-card { gap: 21px; }
+  .concierge-form-heading .concierge-feature-icon { width: 49px; border-radius: 15px; }
+  .concierge-form-heading h2 { font-size: 23px; }
+  .concierge-form-heading p { font-size: 14px; }
+  .concierge-field-grid, .concierge-guide, .concierge-results-list { grid-template-columns: minmax(0, 1fr); }
+  .concierge-field-grid { gap: 16px; }
+  .concierge-form { gap: 17px; }
+  .concierge-form .concierge-generate { width: 100%; min-height: 48px; margin: 0; font-size: 18px; }
+  .concierge-mascot, .concierge-guide h2, .concierge-steps { grid-column: auto; grid-row: auto; }
+  .concierge-guide h2 { border-top: 1px solid #cbd8ed; padding-top: 14px; }
+  .concierge-steps li { align-items: center; }
+}
+@media (max-width: 360px) {
+  .concierge-page .workspace-header h1 { font-size: 24px; }
+  .concierge-page-header h1 svg { width: 31px; }
+  .concierge-form-card, .concierge-guide { padding: 13px; }
+  .concierge-form-heading { gap: 10px; }
+}

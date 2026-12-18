@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
-import { Concierge, CreateEvent, EventDetails, Messages, Notifications, Panel } from './dashboard/Panels';
+import { CreateEvent, EventDetails, Messages, Notifications, Panel } from './dashboard/Panels';
+import { ConciergePage } from './dashboard/Concierge';
 import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
@@ -25,18 +26,19 @@ const titles = {
 };
 
 type PanelView = keyof typeof titles | 'event';
-type PanelState = { view: Exclude<PanelView, 'profile' | 'events' | 'wishlist'>; id?: string };
+type PanelState = { view: Exclude<PanelView, 'profile' | 'events' | 'wishlist' | 'concierge'>; id?: string };
 
 const dashboardRoute = '/app/dashboard';
 const profileRoute = '/app/profile';
 const eventsRoute = '/app/my-events';
 const wishlistRoute = '/app/wishlist';
-const pageRoutes = { events: eventsRoute, wishlist: wishlistRoute, profile: profileRoute } as const;
-type AppRoute = typeof dashboardRoute | typeof profileRoute | typeof eventsRoute | typeof wishlistRoute;
+const conciergeRoute = '/app/ai-gift-concierge';
+const pageRoutes = { events: eventsRoute, wishlist: wishlistRoute, profile: profileRoute, concierge: conciergeRoute } as const;
+type AppRoute = typeof dashboardRoute | typeof pageRoutes[keyof typeof pageRoutes];
 
 function currentAppRoute(): AppRoute {
   const path = window.location.pathname.replace(/\/$/, '').replace(/\.html$/, '');
-  return path === profileRoute || path === eventsRoute || path === wishlistRoute ? path : dashboardRoute;
+  return path === profileRoute || path === eventsRoute || path === wishlistRoute || path === conciergeRoute ? path : dashboardRoute;
 }
 
 function wishlistEventFromUrl() {
@@ -115,7 +117,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   }, []);
 
   useEffect(() => {
-    const title = route === profileRoute ? 'My Profile' : route === eventsRoute ? 'My Events' : route === wishlistRoute ? 'Wishlist' : 'Dashboard';
+    const title = route === profileRoute ? 'My Profile' : route === eventsRoute ? 'My Events' : route === wishlistRoute ? 'Wishlist' : route === conciergeRoute ? 'AI Gift Concierge' : 'Dashboard';
     document.title = `${title} | The Winter Santa`;
   }, [route]);
 
@@ -209,7 +211,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
   function openPanel(view: PanelView, id?: string) {
     setMenuOpen(false);
-    if (view === 'profile' || view === 'events' || view === 'wishlist') {
+    if (view === 'profile' || view === 'events' || view === 'wishlist' || view === 'concierge') {
       navigatePage(pageRoutes[view], id);
       return;
     }
@@ -304,7 +306,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         <div className="brand-ornament" aria-hidden="true"><i /><Snowflake size={25} /><i /></div>
         <nav className="sidebar-nav" aria-label="Dashboard navigation">
           <ButtonLink href={dashboardRoute} ref={dashboardLink} className={`nav-link${showingDashboard ? ' nav-active' : ''}`} aria-current={showingDashboard ? 'page' : undefined} onClick={(event) => followPage(event, dashboardRoute)}><House /><span>Home</span></ButtonLink>
-          {navigation.map(({ view, label, icon: Icon }) => view === 'profile' || view === 'events' || view === 'wishlist' ? (
+          {navigation.map(({ view, label, icon: Icon }) => view === 'profile' || view === 'events' || view === 'wishlist' || view === 'concierge' ? (
             <ButtonLink key={view} href={pageRoutes[view]} className={`nav-link nav-${view}${route === pageRoutes[view] ? ' nav-active' : ''}`} aria-current={route === pageRoutes[view] ? 'page' : undefined} onClick={(event) => followPage(event, pageRoutes[view])}><Icon /><span>{label}</span></ButtonLink>
           ) : (
             <Button type="button" key={view} onClick={() => openPanel(view)} className={`nav-link nav-${view}`}>
@@ -316,7 +318,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
       <main className="dashboard-main" id="dashboard" tabIndex={-1} onFocus={() => { if (menuOpen) setMenuOpen(false); }}>
         <div className="dashboard-banner" aria-hidden="true"><Snowfall count={52} className="dashboard-banner-snow" /></div>
-        <section className={`hero${showingDashboard ? '' : ' workspace-hero'}`} aria-labelledby={showingDashboard ? 'welcome-heading' : showingProfile ? 'profile-heading' : route === eventsRoute ? 'my-events-heading' : 'wishlist-heading'}>
+        <section className={`hero${showingDashboard ? '' : ' workspace-hero'}`} aria-labelledby={showingDashboard ? 'welcome-heading' : showingProfile ? 'profile-heading' : route === eventsRoute ? 'my-events-heading' : route === conciergeRoute ? 'concierge-heading' : 'wishlist-heading'}>
           <header className="dashboard-topbar">
             <Button type="button" ref={menuButton} className="icon-button mobile-menu" aria-controls="dashboard-sidebar" aria-expanded={menuOpen} aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={24} /></Button>
             <div className="topbar-actions">
@@ -340,6 +342,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense>
           : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} onCreate={() => openPanel('create')} onInvite={(id) => openPanel('invite', id)} onView={(id) => openPanel('event', id)} onWishlist={signedIn ? (id) => openPanel('wishlist', id) : undefined} />
           : route === wishlistRoute ? <WishlistPage events={signedIn ? events : []} loading={signedIn && eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} selectedId={wishlistEventId} onSelect={selectWishlistEvent} onViewEvent={viewWishlistEvent} onBrowseEvents={(event) => followPage(event, eventsRoute)} />
+          : route === conciergeRoute ? <ConciergePage events={signedIn ? events : []} budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} eventsLoading={signedIn && eventsListLoading} signedIn={signedIn} />
           : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">
             <dl className="stats-card" aria-busy={initialEventsLoading}>
@@ -357,7 +360,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               <div className="concierge-copy">
                 <h2 id="concierge-title">AI Gift Concierge <Sparkles size={22} aria-hidden="true" /></h2>
                 <p>Get personalized, budget-friendly gift ideas for your Secret Santa.</p>
-                <Button type="button" className="button button-secondary button-small" onClick={() => openPanel('concierge')}>Get Gift Ideas <ArrowRight size={17} /></Button>
+                <ButtonLink href={conciergeRoute} className="button button-secondary button-small" onClick={(event) => followPage(event, conciergeRoute)}>Get Gift Ideas <ArrowRight size={17} /></ButtonLink>
               </div>
             </section>
           </section>
@@ -397,7 +400,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined}
             />
           )}
-          {panel.view === 'concierge' && <Concierge budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}

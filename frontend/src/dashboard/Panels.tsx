@@ -1,9 +1,9 @@
 import { Button } from '../components/Button';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, Sparkles, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
-import { deliveryStages, formatBudget, formatDrawDate, giftIdeas, type ChatMessage, type DeliveryStage, type Exchange } from './model';
+import { deliveryStages, formatBudget, formatDrawDate, type ChatMessage, type DeliveryStage, type Exchange } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -128,37 +128,6 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
         </li>
       ))}
     </ul>
-  );
-}
-
-const categories = [...new Set(giftIdeas.map((gift) => gift.category))];
-
-export function Concierge({ budget }: { budget: number }) {
-  const [filters, setFilters] = useState<{ category: string; budget: number }>();
-  const results = filters && giftIdeas.filter((idea) => idea.price <= filters.budget && (!filters.category || idea.category === filters.category)).slice(0, 5);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    setFilters({ category: String(fields.get('category')), budget: Number(fields.get('budget')) });
-  }
-
-  return (
-    <div className="panel-stack">
-      <p className="panel-note"><Sparkles size={18} /> Preview gift ideas based on your recipient’s interests and your exchange budget.</p>
-      <form className="panel-form" onSubmit={submit}>
-        <div className="form-grid">
-          <label>Recipient’s interest<select name="category"><option value="">All interests</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-          <label>Maximum budget (₹)<input name="budget" type="number" min={1} max={1000000} defaultValue={budget} required /></label>
-        </div>
-        <Button type="submit" className="button button-primary panel-submit"><Sparkles size={17} /> Get Gift Ideas</Button>
-      </form>
-      {results && <section className="panel-section" aria-live="polite">
-        <h3>Sample recommendations</h3>
-        {!results.length && <p>No sample gifts fit these filters. Try another interest or a higher budget.</p>}
-        <ul className="panel-list gift-list">{results.map((idea) => <li key={idea.name}><span><strong>{idea.name}</strong><small>{idea.detail}</small></span><strong>≈ {formatBudget(idea.price)}</strong></li>)}</ul>
-      </section>}
-    </div>
   );
 }
 
