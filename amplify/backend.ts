@@ -54,7 +54,8 @@ httpApi.addRoutes({ path: eventReadinessPath, methods: [HttpMethod.PUT], integra
 const conciergeRoutes = httpApi.addRoutes({ path: giftConciergePath, methods: [HttpMethod.POST], integration });
 const apiStage = httpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
 if (apiStage) {
-  apiStage.routeSettings = { [`POST ${giftConciergePath}`]: { throttlingRateLimit: 2, throttlingBurstLimit: 5 } };
+  // RouteSettings is an untyped CloudFormation map; its nested keys are emitted as supplied.
+  apiStage.routeSettings = { [`POST ${giftConciergePath}`]: { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 } };
   apiStage.node.addDependency(...conciergeRoutes);
 }
 httpApi.addRoutes({ path: eventInvitationPath, methods: [HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE], integration });

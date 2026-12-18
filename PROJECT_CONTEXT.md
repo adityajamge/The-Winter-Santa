@@ -158,6 +158,8 @@ The existing application table stores `CONCIERGE#TOTAL`, `CONCIERGE#DAILY#<user>
 
 The frontend uses the shared loading button and displays distinct AI, cached, and sample result labels. If the service is unavailable or a limit is reached, the local sample catalog remains usable without invoking Bedrock, and the error is shown. Existing wishlist save functionality is retained. Full production build, the isolated [concierge integration suite](backend/test/concierge.integration.mjs), and the existing lifecycle and wishlist suites passed with DynamoDB Local and mocked Bedrock. No paid model call or cloud deployment occurred. A $1 AWS Budget alert can be configured separately, and live authorization/inference verification is pending.
 
+The first Mumbai Bedrock deployment (Amplify job 2) failed because CDK passes the API Gateway stage's `RouteSettings` map through directly to CloudFormation, which requires the nested keys `ThrottlingRateLimit` and `ThrottlingBurstLimit`. The stack rolled back successfully. The keys were corrected, and a local synthesis of the complete Amplify backend verified the emitted stage route settings with the same 2 requests per second and burst of 5. Live deployment verification is pending.
+
 ### Private wishlists and participant readiness
 
 **My Wishlist** opens the signed-in member's wishlist for the selected event. Members can save preferences, interests, and items to avoid, and add, edit, or delete wishlist items with a name, description, estimated price, optional HTTP or HTTPS link, and high, medium, or low preference. The editor shows the event budget and flags individual items above it. The wishlist is editable in `scheduled` and `active` events and read-only in `completed` and `cancelled` events.
