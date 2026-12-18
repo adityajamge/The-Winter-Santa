@@ -1,9 +1,5 @@
 export const giftConciergePath = '/api/ai-gift-concierge';
-export const novaMicroProfileId = 'apac.amazon.nova-micro-v1:0';
-export const novaMicroModelId = 'amazon.nova-micro-v1:0';
-export const novaMicroProfileRegions = [
-  'ap-south-1', 'ap-southeast-1', 'ap-southeast-2', 'ap-northeast-1', 'ap-northeast-2', 'ap-northeast-3',
-] as const;
+export const groqGiftModel = 'openai/gpt-oss-20b';
 
 export const giftConciergeLimits = {
   context: 200,
@@ -11,6 +7,8 @@ export const giftConciergeLimits = {
   ideas: 5,
   outputTokens: 500,
   perUserPerDay: 10,
+  globalPerMinute: 4,
+  globalPerDay: 90,
   total: 1000,
 } as const;
 
