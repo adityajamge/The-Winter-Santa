@@ -45,7 +45,7 @@ Local developers can refresh `amplify_outputs.json` with `npm run sync:aws` or r
 
 | Area | Status |
 | --- | --- |
-| Landing page and React dashboard | Implemented. Playfair Display headings and Inter interface text use locally bundled variable fonts. Profile and event data use animated loading placeholders, and the profile page is loaded when opened. Verified with simulated delayed responses that the greeting, account name, event counts, and cards go directly from placeholders to their saved values. |
+| Landing page and React dashboard | Implemented. Outfit is the single locally bundled variable font for headings, interface text, buttons, forms, and Cognito authentication throughout the site. Profile and event data use animated loading placeholders, and the profile page is loaded when opened. Verified with simulated delayed responses that the greeting, account name, event counts, and cards go directly from placeholders to their saved values. The Outfit build and desktop and mobile browser font checks passed. |
 | Cognito email sign-up, sign-in, and sign-out | Implemented |
 | Registration profile details | Implemented on `piyush-patil`. Live Cognito verification is pending deployment. |
 | API Gateway health route | Implemented; public `GET /api/health` |
