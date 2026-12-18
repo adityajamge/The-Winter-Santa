@@ -229,6 +229,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .profile-button-label { min-width: 0; max-width: min(30vw, 220px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-button > svg { flex-shrink: 0; }
 .profile-button-label .data-reveal { display: block; overflow: hidden; text-overflow: ellipsis; }
+.profile-menu { position: relative; display: flex; align-items: center; }
+.profile-menu-chevron { transition: transform .2s ease; }
+.profile-button[aria-expanded='true'] .profile-menu-chevron { transform: rotate(180deg); }
+.profile-dropdown { position: absolute; z-index: 2; top: calc(100% + 10px); right: 0; width: max(100%, 190px); max-width: calc(100vw - 34px); display: grid; gap: 4px; padding: 7px; border: 1px solid #dce5f2; border-radius: 16px; background: #f9fbff; box-shadow: 0 12px 30px #23365430; transform-origin: top right; animation: profile-menu-appear .18s ease-out both; }
+.profile-dropdown[hidden] { display: none; }
+.profile-dropdown-item { display: flex; align-items: center; gap: 10px; min-height: 43px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; text-decoration: none; font-size: 15px; font-weight: 600; }
+.profile-dropdown-item svg { flex-shrink: 0; }
+.profile-dropdown-item:hover, .profile-dropdown-item:focus-visible { background: #eaf0fa; }
+.profile-dropdown-item[aria-disabled='true'] { opacity: .65; cursor: not-allowed; }
+.profile-dropdown-signout { color: var(--berry); }
+.profile-dropdown-signout:hover, .profile-dropdown-signout:focus-visible { background: #f5e6e9; }
+@keyframes profile-menu-appear { from { opacity: 0; transform: translateY(-5px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -479,7 +491,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dashboard-main.profile-page-active { position: relative; isolation: isolate; background: linear-gradient(145deg, #f3f4fc, #eaf0fc); }
 .profile-page-active::before { position: absolute; content: ''; z-index: -1; inset: 0 0 auto; height: clamp(365px, 30vw, 535px); pointer-events: none; background: linear-gradient(90deg, #f3f5fdd0 0%, #f2f4fc8c 38%, transparent 68%), url('../assets/winter-hero.jpg') center top / cover; mask-image: linear-gradient(#000 53%, transparent 98%); }
-.hero.profile-hero { min-height: clamp(76px, 4.8vw, 81px); }
+.hero.profile-hero { min-height: clamp(76px, 4.8vw, 81px); z-index: 2; }
 .profile-hero::before { content: none; }
 .account-page { padding-block: 0 42px; }
 .account-cover { padding-inline: 12px; }

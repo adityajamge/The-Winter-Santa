@@ -1,6 +1,6 @@
 import { Button, ButtonLink } from './components/Button';
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowRight, Bell, CalendarDays, Check, ChevronDown, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { Concierge, CreateEvent, EventDetails, EventList, Messages, Notifications, Panel } from './dashboard/Panels';
@@ -8,7 +8,7 @@ import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
 import { Wishlist } from './dashboard/Wishlist';
-import { Avatar } from './dashboard/Avatar';
+import { AccountMenu } from './dashboard/AccountMenu';
 import { EventSkeletons, ProfileLoading, Skeleton } from './dashboard/Loading';
 import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
@@ -291,11 +291,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               <Button type="button" className="notification-button" aria-label={hasUnreadNotifications ? 'Notifications, unread draws' : 'Notifications'} onClick={() => openPanel('notifications')}>
                 <span><Bell size={27} />{hasUnreadNotifications && <small aria-hidden="true">{scheduledEvents.length}</small>}</span>
               </Button>
-              <ButtonLink href={profileRoute} className="profile-button" aria-label={account.attributesLoading ? 'My Profile, loading account details' : `My Profile, ${profileName}`} onClick={(event) => followPage(event, profileRoute)}>
-                <Avatar src={profilePhoto} initials={profileInitials} loading={account.attributesLoading || account.photoLoading} />
-                <span className="profile-button-label">{account.attributesLoading ? <Skeleton className="profile-name-skeleton" /> : <span className="data-reveal">{profileName}</span>}</span>
-                <ChevronDown size={17} />
-              </ButtonLink>
+              <AccountMenu name={profileName} initials={profileInitials} photo={profilePhoto} nameLoading={account.attributesLoading} photoLoading={account.photoLoading} profileHref={profileRoute} onProfileClick={(event) => followPage(event, profileRoute)} onSignOut={onSignOut} signingOut={signingOut} />
             </div>
           </header>
           {!showingProfile && <div className="hero-copy content-width">
