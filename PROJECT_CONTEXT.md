@@ -31,7 +31,7 @@ The shared button has been adopted across the landing page, dashboard, profile, 
 3. **Amazon API Gateway** exposes the `winterSanta` HTTP API and forwards requests to Lambda. The health check and token-based invitation preview are public. Event reads and writes, invitation management, joining, participant management, lifecycle, wishlists, and readiness require a Cognito access token.
 4. **AWS Lambda** runs `winter-santa-api` on Node.js 22 for health, events, invitations, participants, lifecycle, private wishlists, and readiness. It derives the organizer or participant identity from Cognito. The existing `winter-santa-validate-registration` function verifies names and picture URLs before sign-up. The feature changes on `piyush-patil` await live verification.
 5. **Amazon DynamoDB** stores events, registration state, invitation lookups, memberships, and private wishlists in the existing on-demand table. `EventsByOwner` indexes organized and active joined events. The participant change defines `MembersByEvent` on the same table. The API Lambda uses scoped item access, conditional writes, transactions, and queries. Hosted branch stacks retain the table on deletion.
-6. **Amazon S3** stores profile photos in a private bucket defined by Amplify Storage (`winterSantaProfilePhotos`). The Cognito Identity Pool grants signed-in users read, write, and delete access to their own photo folder only. Public access is blocked and the hosted bucket is retained on deletion. The resource is defined on `aditya-jamge` and awaits deployment and live verification.
+6. **Amazon S3** stores profile photos in a private bucket defined by Amplify Storage (`winterSantaProfilePhotos`). The Cognito Identity Pool grants signed-in users read, write, and delete access to their own photo folder only. Public access is blocked and the hosted bucket is retained on deletion. The resource was developed on `aditya-jamge` and is merged into `main`; deployment and live verification are pending.
 
 ### Deployment setup
 
@@ -53,8 +53,8 @@ The `winter-santa` CLI profile accesses the teammate's AWS account. Obtain Piyus
 | Event lifecycle management | Implemented on `piyush-patil`. Production build, DynamoDB Local integration, and mobile Chrome regression passed. Draw activation belongs to the upcoming draw module. |
 | Private wishlists and readiness | Implemented on `piyush-patil`. Production build, DynamoDB Local and authorization tests, and mobile Chrome regression passed. Assigned Santa access awaits the draw module. |
 | Lambda to DynamoDB event storage | Implemented; Lambda gets the owner from the verified Cognito token |
-| GitHub main branch | Piyush's 11 commits merged and pushed as `30c141d`. Full build and both DynamoDB Local integration suites passed. |
-| Editable profile and S3 photo uploads | Implemented on `aditya-jamge`. Production build, desktop and mobile layout checks with sample data, direct route responses, and browser Back/Forward navigation passed. Live AWS verification is pending. |
+| GitHub main branch | Piyush's 11 commits were integrated at `30c141d` and Aditya's five further commits at `9013c57`. Both histories were preserved through fast-forward merges. The full combined build and both DynamoDB Local integration suites passed. |
+| Editable profile and S3 photo uploads | Implemented on `aditya-jamge` and merged into `main`. Production build, desktop and mobile layout checks with sample data, direct route responses, and browser Back/Forward navigation passed. Live AWS verification is pending. |
 | Amplify cloud deployment | Check the `main` branch build in Amplify and confirm it says **Deployed** before assuming the latest backend change is live |
 
 ### User registration
