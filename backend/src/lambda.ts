@@ -18,6 +18,8 @@ import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts'
 import { changeGiftStatus, getGiftProgress, parseGiftStatusUpdate } from './gifts.ts';
 import { getEventChat, isChatChannel, isChatCursor, parseChatMessage, sendEventChat } from './chat.ts';
 import { connectionDiscoverPath, connectionsPath, connectionSearchPath } from './connections-contract.ts';
+import { messageReadPath, messagesPath, messageThreadPath } from './direct-messages-contract.ts';
+import { getDirectThread, isFriendId, listConversations, markDirectRead, parseDirectMessage, parseDirectRead, sendDirectMessage } from './direct-messages.ts';
 import { discoverConnections, findConnection, listConnections, parseConnectionEmail, parseConnectionUpdate, parseDiscoveryQuery, updateConnection } from './connections.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
@@ -51,6 +53,7 @@ const privateRoutes = new Set([
   `GET ${eventGiftsPath}`, `PUT ${eventGiftsPath}`,
   `GET ${eventChatPath}`, `POST ${eventChatPath}`,
   `GET ${connectionsPath}`, `POST ${connectionsPath}`, `POST ${connectionSearchPath}`, `POST ${connectionDiscoverPath}`,
+  `GET ${messagesPath}`, `GET ${messageThreadPath}`, `POST ${messageThreadPath}`, `PUT ${messageReadPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -119,6 +122,27 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       if (!input) return json(400, { message: 'Choose a valid connection and action.' });
       const result = await updateConnection(userId, input);
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { connection: result });
+    }
+    if (routeKey === `GET ${messagesPath}`) return json(200, { conversations: await listConversations(userId) });
+    if (routeKey === `GET ${messageThreadPath}` || routeKey === `POST ${messageThreadPath}` || routeKey === `PUT ${messageReadPath}`) {
+      const friendId = event.pathParameters?.friendId;
+      if (!isFriendId(friendId)) return json(404, { message: 'This conversation is unavailable.' });
+      if (routeKey === `GET ${messageThreadPath}`) {
+        const { before } = event.queryStringParameters ?? {};
+        if (before !== undefined && !isChatCursor(before)) return json(400, { message: 'Choose a valid message cursor.' });
+        const result = await getDirectThread(userId, friendId, before);
+        return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { thread: result });
+      }
+      if (routeKey === `POST ${messageThreadPath}`) {
+        const input = event.body && event.body.length <= 4096 ? parseDirectMessage(parseBody(event)) : undefined;
+        if (!input) return json(400, { message: 'Enter a message of up to 500 characters.' });
+        const result = await sendDirectMessage(userId, friendId, input);
+        return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(201, result);
+      }
+      const input = event.body && event.body.length <= 1024 ? parseDirectRead(parseBody(event)) : undefined;
+      if (!input) return json(400, { message: 'Provide a valid message cursor.' });
+      const result = await markDirectRead(userId, friendId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, result);
     }
     if (routeKey === `POST ${eventsPath}`) {
       const input = parseExchange(parseBody(event));

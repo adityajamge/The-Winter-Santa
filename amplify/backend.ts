@@ -6,6 +6,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { giftConciergePath } from '../backend/src/concierge-contract.ts';
 import { connectionDiscoverPath, connectionSearchPath, connectionsPath } from '../backend/src/connections-contract.ts';
+import { messageReadPath, messagesPath, messageThreadPath } from '../backend/src/direct-messages-contract.ts';
 import { eventChatPath, eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
@@ -61,6 +62,9 @@ httpApi.addRoutes({ path: eventChatPath, methods: [HttpMethod.GET, HttpMethod.PO
 httpApi.addRoutes({ path: connectionsPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionSearchPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionDiscoverPath, methods: [HttpMethod.POST], integration });
+httpApi.addRoutes({ path: messagesPath, methods: [HttpMethod.GET], integration });
+httpApi.addRoutes({ path: messageThreadPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
+httpApi.addRoutes({ path: messageReadPath, methods: [HttpMethod.PUT], integration });
 const conciergeRoutes = httpApi.addRoutes({ path: giftConciergePath, methods: [HttpMethod.POST], integration });
 const apiStage = httpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
 if (apiStage) {

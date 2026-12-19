@@ -50,7 +50,6 @@
 .connection-accept-button:hover { background: #168039; }
 .connection-connect-button { color: #a71130; background: #fce1e9; border: 1px solid #f0c2cf; box-shadow: 0 2px 5px #7f20471a; }
 .connection-connect-button:hover { background: #f8d4e0; }
-.connection-message-placeholder:disabled { opacity: .78; }
 .connection-menu { position: relative; }
 .connection-menu-trigger { width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid #d4d9ed; border-radius: 999px; background: #f7f7ff; color: var(--ink); box-shadow: 0 2px 4px #2c3b6714; }
 .connection-menu-trigger:hover, .connection-menu-trigger[aria-expanded='true'] { background: #e8ebf8; }

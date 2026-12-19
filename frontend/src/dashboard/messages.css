@@ -1,0 +1,19 @@
+.messages-sidebar-header { display: grid; gap: 11px; padding: 15px 17px 12px; }
+.messages-sidebar-header h2 { min-height: 0; }
+.event-chat-sidebar > .messages-sidebar-header { display: grid; align-items: stretch; min-height: 0; }
+.messages-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; background: #e5ebf6; }
+.messages-tab { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #344965; font-size: 14px; font-weight: 650; }
+.messages-tab:hover { background: #ffffff8c; }
+.messages-tab.messages-tab-active { background: #fff; color: #8b0a1b; box-shadow: 0 2px 6px #27334f1a; }
+.messages-filter { flex: 0 0 auto; margin: 0 12px 10px; }
+.messages-filter input { padding-block: 9px; }
+.messages-note { display: grid; justify-items: center; gap: 8px; padding: 18px 12px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.messages-empty { padding-block: 28px; }
+.messages-empty svg { color: var(--berry); }
+.messages-empty strong { color: var(--ink); font-size: 16px; }
+.messages-layout .event-chat-thread-meta .status-badge { font-size: 11px; }
+.messages-layout .event-chat-thread-list { flex: 1; min-height: 0; }
+
+@media (max-width: 760px) {
+  .messages-layout .messages-sidebar-header { padding: 13px 13px 10px; }
+}

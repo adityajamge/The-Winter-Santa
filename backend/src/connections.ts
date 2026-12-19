@@ -93,6 +93,19 @@ export async function listConnections(userId: string): Promise<Connection[]> {
   return [...connections.values()].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
 }
 
+export type Friendship = { friend: User; revision: string; recordIds: [string, string] };
+
+// Direct messaging is allowed only between current, unblocked friends. The caller supplies the peer's ID.
+export async function readFriendship(userId: string, peerId: string): Promise<Friendship | undefined> {
+  if (userId === peerId) return;
+  const record = await readRecord(userId, peerId);
+  if (!record || record.state !== 'connected' || record.blockedBy.length) return;
+  return {
+    friend: { id: record.peerId, name: record.peerName, ...(record.peerHandle && { handle: record.peerHandle }) },
+    revision: record.revision, recordIds: [recordId(userId, peerId), recordId(peerId, userId)],
+  };
+}
+
 export async function findConnection(userId: string, email: string): Promise<Connection | null> {
   const target = await searchUser('email', email) ?? (email !== email.toLowerCase() ? await searchUser('email', email.toLowerCase()) : undefined);
   if (!target || target.id === userId) return null;
