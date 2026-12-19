@@ -55,7 +55,7 @@ function relativeDate(value?: string) {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
-function ConnectionRow({ person, shared, busy, onAction, discovery = false }: { person: Connection; shared?: SharedPerson; busy?: ActiveAction; discovery?: boolean; onAction: (person: Connection, action: ConnectionAction) => void }) {
+function ConnectionRow({ person, shared, busy, onAction, onMessage, discovery = false }: { person: Connection; shared?: SharedPerson; busy?: ActiveAction; discovery?: boolean; onAction: (person: Connection, action: ConnectionAction) => void; onMessage: (person: Connection) => void }) {
   const initials = person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
   const sharedCount = shared?.events.length ?? 0;
   const actionButton = (action: ConnectionAction, label: string, Icon: typeof Check, appearance = 'button-secondary') => <Button key={action} className={`button button-small ${appearance} connection-row-action`}
@@ -72,7 +72,7 @@ function ConnectionRow({ person, shared, busy, onAction, discovery = false }: { 
       </div>
     </div>
     <div className="connection-row-actions">
-      {person.status === 'connected' && <Button className="button button-small button-secondary connection-message-placeholder" disabled title="Direct messaging coming later" aria-label={`Message ${person.name} (coming later)`}><MessageSquare size={17} /> Message</Button>}
+      {person.status === 'connected' && <Button className="button button-small button-secondary connection-message-button" disabled={Boolean(busy)} aria-label={`Message ${person.name}`} onClick={() => onMessage(person)}><MessageSquare size={17} /> Message</Button>}
       {person.status === 'incoming' && <>{actionButton('accept', 'Accept', Check, 'connection-accept-button')}{actionButton('reject', 'Reject', X)}</>}
       {person.status === 'outgoing' && actionButton('cancel', 'Cancel Request', X)}
       {person.status === 'ignored' && <>{actionButton('request', 'Connect', UserRoundPlus, 'connection-connect-button')}{actionButton('dismiss', 'Dismiss', X)}</>}
@@ -99,7 +99,7 @@ function matchesSearch(person: { name: string; handle?: string }, query: string)
   return !text || person.name.toLowerCase().includes(text) || Boolean(person.handle?.toLowerCase().includes(text));
 }
 
-export function ConnectionsPage({ signedIn, events, eventsLoaded }: { signedIn: boolean; events: Exchange[]; eventsLoaded: boolean }) {
+export function ConnectionsPage({ signedIn, events, eventsLoaded, onMessage }: { signedIn: boolean; events: Exchange[]; eventsLoaded: boolean; onMessage: (friendId: string) => void }) {
   const [tab, setTab] = useState<ConnectionTab>('friends');
   const [requestTab, setRequestTab] = useState<RequestTab>('incoming');
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -237,7 +237,7 @@ export function ConnectionsPage({ signedIn, events, eventsLoaded }: { signedIn: 
         {loading && tab !== 'discover' && <p className="field-hint" role="status">Loading connections…</p>}
         {sharedLoading && tab === 'discover' && <p className="field-hint" role="status">Finding people from your events…</p>}
         {loadError && <div className="connection-action-error"><p role="alert" className="form-error">{loadError}</p><Button className="text-button" onClick={() => { setLoading(true); setRefresh((current) => current + 1); }}>Try again</Button></div>}
-        {displayed.length > 0 ? <div className="connection-list">{displayed.map((person) => <ConnectionRow key={person.id} person={person} shared={sharedPeople[person.id]} busy={busy} discovery={tab === 'discover'} onAction={(target, action) => void apply(target, action)} />)}</div> : !loading && !loadError && !(tab === 'discover' && (sharedLoading || searching)) && <div className="workspace-empty connection-empty"><span className="workspace-empty-icon">{tab === 'discover' ? <Search size={30} /> : tab === 'requests' ? <Inbox size={30} /> : tab === 'sent' ? <Send size={30} /> : <Users size={30} />}</span><h2>{empty}</h2><p>{emptyHint}</p>{tab === 'friends' && !friendFilter && <Button className="button button-primary button-small" onClick={() => setTab('discover')}><UserRoundPlus size={18} /> Discover People</Button>}</div>}
+        {displayed.length > 0 ? <div className="connection-list">{displayed.map((person) => <ConnectionRow key={person.id} person={person} shared={sharedPeople[person.id]} busy={busy} discovery={tab === 'discover'} onAction={(target, action) => void apply(target, action)} onMessage={(target) => onMessage(target.id)} />)}</div> : !loading && !loadError && !(tab === 'discover' && (sharedLoading || searching)) && <div className="workspace-empty connection-empty"><span className="workspace-empty-icon">{tab === 'discover' ? <Search size={30} /> : tab === 'requests' ? <Inbox size={30} /> : tab === 'sent' ? <Send size={30} /> : <Users size={30} />}</span><h2>{empty}</h2><p>{emptyHint}</p>{tab === 'friends' && !friendFilter && <Button className="button button-primary button-small" onClick={() => setTab('discover')}><UserRoundPlus size={18} /> Discover People</Button>}</div>}
       </section>
     </>}
   </section>;
