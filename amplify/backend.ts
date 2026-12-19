@@ -9,6 +9,7 @@ import { connectionDiscoverPath, connectionSearchPath, connectionsPath } from '.
 import { messageInvitePath, messageInvitesPath, messageReadPath, messagesPath, messageThreadPath } from '../backend/src/direct-messages-contract.ts';
 import { eventChatPath, eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
+import { championshipPath, championshipRoomPath, championshipRoomsPath } from '../backend/src/championship-contract.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
 import { storage } from './storage/resource.ts';
@@ -59,6 +60,9 @@ httpApi.addRoutes({ path: eventDropoutRequestPath, methods: [HttpMethod.POST], i
 httpApi.addRoutes({ path: eventDropoutsPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventGiftsPath, methods: [HttpMethod.GET, HttpMethod.PUT], integration });
 httpApi.addRoutes({ path: eventChatPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
+httpApi.addRoutes({ path: championshipPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
+httpApi.addRoutes({ path: championshipRoomsPath, methods: [HttpMethod.POST], integration });
+httpApi.addRoutes({ path: championshipRoomPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionsPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionSearchPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionDiscoverPath, methods: [HttpMethod.POST], integration });

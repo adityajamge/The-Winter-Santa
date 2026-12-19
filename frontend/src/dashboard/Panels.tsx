@@ -99,13 +99,13 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
   );
 }
 
-export function Notifications({ events, changes, giftEvents, onViewEvent }: { events: Exchange[]; changes: Exchange[]; giftEvents: Exchange[]; onViewEvent: (id: string) => void }) {
-  if (!events.length && !changes.length && !giftEvents.length) return <p className="field-hint">You have no notifications.</p>;
+export function Notifications({ events, changes, giftEvents, championshipEvents, onViewEvent, onChampionship }: { events: Exchange[]; changes: Exchange[]; giftEvents: Exchange[]; championshipEvents: Exchange[]; onViewEvent: (id: string) => void; onChampionship: (id: string) => void }) {
+  if (!events.length && !changes.length && !giftEvents.length && !championshipEvents.length) return <p className="field-hint">You have no notifications.</p>;
   return <div className="panel-stack">{changes.map((event) => (
     <div className="list-note" key={`assignment:${event.id}`}><Gift size={22} /><div><strong>{event.name}</strong><p>Your Secret Santa assignment changed.</p></div><Button className="text-button" onClick={() => onViewEvent(event.id)}>View Event</Button></div>
   ))}{giftEvents.flatMap((event) => (event.giftNotices ?? []).map((notice) => (
     <div className="list-note" key={`${event.id}:${notice.kind}:${notice.direction}`}><Gift size={22} /><div><strong>{event.name}</strong><p>{giftNoticeText(notice)}</p></div><Button className="text-button" onClick={() => onViewEvent(event.id)}>View Event</Button></div>
-  )))}{events.map((event) => (
+  )))}{championshipEvents.map((event) => <div className="list-note" key={`championship:${event.id}`}><CalendarDays size={22} /><div><strong>{event.name} · Championship</strong><p>{event.championshipNotice!.status.toLowerCase().replaceAll('_', ' ')}{event.championshipNotice!.nextGame && ` · ${new Date(event.championshipNotice!.nextGame).toLocaleString()}`}</p></div><Button className="text-button" onClick={() => onChampionship(event.id)}>View Championship</Button></div>)}{events.map((event) => (
     <div className="list-note" key={event.id}><CalendarDays size={22} /><div><strong>{event.name}</strong><p>Draw date {formatDrawDate(event.drawDate)}</p></div></div>
   ))}</div>;
 }

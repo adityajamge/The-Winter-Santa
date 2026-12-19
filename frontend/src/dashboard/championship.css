@@ -1,0 +1,148 @@
+.championship-workspace {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+.championship-intro {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  color: var(--ink);
+}
+.championship-intro svg,
+.championship-kicker {
+  color: var(--berry);
+}
+.championship-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: linear-gradient(120deg, #fff8f8, #f6fbff);
+}
+.championship-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.championship-header h3 {
+  margin: 8px 0;
+  font-size: 27px;
+}
+.championship-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+.championship-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.championship-person {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e8e4eb;
+}
+.championship-person small {
+  font-weight: 600;
+  color: #246445;
+}
+.championship-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.champ-game {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  border: 1px solid #eed6da;
+  border-radius: 16px;
+  padding: 15px;
+  background: #fffafa;
+  min-width: 0;
+}
+.champ-game svg {
+  color: var(--berry);
+}
+.champ-game h4 {
+  font-size: 18px;
+  margin: 0;
+}
+.champ-game p {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+}
+.champ-game-badge {
+  color: #815a31;
+  font-size: 13px;
+  font-weight: 650;
+}
+.championship-room header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.championship-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.championship-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.championship-table th,
+.championship-table td {
+  padding: 11px 8px;
+  border-bottom: 1px solid #e8e4eb;
+  white-space: nowrap;
+}
+.championship-table th {
+  text-transform: capitalize;
+  color: #52657c;
+}
+.champ-winner {
+  color: #1b6340;
+  font-weight: 700;
+}
+.champ-rules {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.champ-contributions {
+  border-top: 1px solid #e8e4eb;
+  padding-top: 13px;
+  margin-top: 15px;
+}
+.champ-contributions input {
+  width: 130px;
+  padding: 8px;
+  border: 1px solid #d5dce8;
+  border-radius: 8px;
+}
+@media (max-width: 650px) {
+  .championship-columns {
+    grid-template-columns: 1fr;
+  }
+  .championship-games {
+    grid-template-columns: 1fr;
+  }
+  .championship-header h3 {
+    font-size: 22px;
+  }
+}

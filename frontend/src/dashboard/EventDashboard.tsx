@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { Activity, ArrowRight, CalendarDays, ChevronRight, Gift, House, Link2, LockKeyhole, MessageSquare, Settings, Truck, Users, Wallet } from 'lucide-react';
+import { Activity, ArrowRight, CalendarDays, ChevronRight, Gift, House, Link2, LockKeyhole, MessageSquare, Settings, Truck, Users, Wallet, Trophy } from 'lucide-react';
 import type { ChatChannel, RecipientDetails } from '../../../backend/src/exchanges-contract';
 import { Button, ButtonLink } from '../components/Button';
 import santaCap from '../assets/santa-cap.png';
@@ -8,6 +8,7 @@ import { Participants } from './Participants';
 import { DrawControls, ExclusionManager, RecipientReveal } from './SecretSanta';
 import { GiftTracking } from './GiftTracking';
 import { EventChat } from './EventChat';
+import { Championship } from './Championship';
 import { formatBudget, formatDrawDate, giftNoticeText, type Exchange } from './model';
 import './event-dashboard.css';
 
@@ -17,6 +18,7 @@ const tabs = [
   { id: 'participants', label: 'Participants', icon: Users },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'tracking', label: 'Gift Tracking', icon: Truck },
+  { id: 'championship', label: 'Championship', icon: Trophy },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
@@ -167,6 +169,7 @@ export function EventDashboard({ event, initialTab = 'overview', signedIn, onBac
     {tab === 'participants' && <div className="event-dashboard-tab-content">{participants}</div>}
     {tab === 'tracking' && <div className="event-dashboard-tab-content event-tracking-tab">{signedIn && drawn ? <GiftTracking event={event} onChange={onChange} /> : unavailableTracking}</div>}
     {tab === 'chat' && <EventChat event={event} signedIn={signedIn} initialChannel={chatChannel} onRefreshEvent={onChange} />}
+    {tab === 'championship' && <Championship key={event.id} event={event} signedIn={signedIn} onChange={onChange} />}
     {tab === 'activity' && <div className="event-dashboard-tab-content"><EventActivity event={event} /></div>}
     {tab === 'settings' && <div className="event-dashboard-tab-content event-settings-content">
       <section className="panel-section"><h3><Settings size={22} /> Event settings</h3><p>Your role: {event.isOrganizer ? 'Organizer' : 'Participant'}</p><p>Registration {event.registrationState} · {event.status === 'scheduled' ? 'Draw pending' : event.status}</p>{canManage && lifecycle}{!canManage && <p className="field-hint">{event.isOrganizer ? 'This event is read-only.' : 'Event management is available to the organizer.'}</p>}</section>
