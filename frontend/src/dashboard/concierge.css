@@ -55,7 +55,10 @@
 .concierge-steps .concierge-feature-icon { width: clamp(47px, 3.75vw, 65px); border-radius: 17px; }
 .concierge-steps h3 { margin: 2px 0 4px; font-size: clamp(18px, 1.24vw, 22px); font-weight: 750; line-height: 1.2; letter-spacing: -.015em; }
 .concierge-steps p { color: var(--muted); font-size: clamp(14px, 1.08vw, 18px); line-height: 1.4; }
-.concierge-results { display: grid; gap: 18px; margin-top: 20px; }
+/* Without this the browser keeps the guide card in place and throws the page down when Santa swaps for the results. */
+.concierge-page { overflow-anchor: none; }
+.concierge-output { margin-top: 20px; scroll-margin-top: 14px; }
+.concierge-results { display: grid; gap: 18px; }
 .concierge-results h2 { display: flex; align-items: center; gap: 10px; }
 .concierge-results h2 svg { color: var(--berry); }
 .concierge-results header p, .concierge-save-target p, .concierge-no-results { margin-top: 7px; font-size: 15px; line-height: 1.5; color: var(--muted); }
@@ -79,6 +82,12 @@
   .concierge-input-icon { flex-basis: 39px; }
 }
 @media (max-width: 1120px) and (min-width: 851px), (max-width: 800px) {
+  /* One column: the form, then Santa and the results, and only then the how-it-works guide. */
+  .concierge-page { display: flex; flex-direction: column; gap: 15px; }
+  .concierge-layout { display: contents; }
+  .concierge-form-card { order: 1; }
+  .concierge-output { order: 2; margin-top: 0; }
+  .concierge-guide { order: 3; }
   .concierge-layout { grid-template-columns: minmax(0, 1fr); }
   .concierge-guide { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: start; column-gap: 20px; }
   .concierge-mascot { grid-column: 1; grid-row: 1 / 3; align-self: center; }
@@ -102,6 +111,15 @@
   .concierge-mascot, .concierge-guide h2, .concierge-steps { grid-column: auto; grid-row: auto; }
   .concierge-guide h2 { border-top: 1px solid #cbd8ed; padding-top: 14px; }
   .concierge-steps li { align-items: center; }
+  .concierge-mascot { aspect-ratio: 2.7; }
+  .concierge-results { gap: 14px; }
+  .concierge-results h2 { font-size: 22px; }
+  .concierge-save-target .concierge-field { max-width: none; }
+  .concierge-results-list li { gap: 12px; padding: 14px; }
+  .concierge-results-list .concierge-feature-icon { width: 42px; border-radius: 12px; }
+  .concierge-result-copy { min-width: 0; flex-basis: calc(100% - 56px); }
+  .concierge-result-copy h3 { font-size: 17px; overflow-wrap: anywhere; }
+  .concierge-save { width: 100%; margin-left: 0; justify-content: center; }
 }
 @media (max-width: 360px) {
   .concierge-page .workspace-header h1 { font-size: 24px; }
