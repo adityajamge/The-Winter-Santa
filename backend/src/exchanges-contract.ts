@@ -4,6 +4,9 @@ export const eventDetailsPath = `${eventsPath}/{eventId}`;
 export const eventLifecyclePath = `${eventDetailsPath}/lifecycle`;
 export const eventWishlistPath = `${eventDetailsPath}/wishlist`;
 export const eventReadinessPath = `${eventDetailsPath}/readiness`;
+export const eventExclusionsPath = `${eventDetailsPath}/exclusions`;
+export const eventDrawPath = `${eventDetailsPath}/draw`;
+export const eventRecipientPath = `${eventDetailsPath}/recipient`;
 export const eventInvitationPath = `${eventDetailsPath}/invitation`;
 export const eventParticipantsPath = `${eventDetailsPath}/participants`;
 export const eventParticipantPath = `${eventParticipantsPath}/{participantId}`;
@@ -80,6 +83,9 @@ export type WishlistView = WishlistDraft & {
   ready: boolean;
   revision: string | null;
 };
+
+export type ExclusionRule = { firstId: string; secondId: string };
+export type RecipientDetails = { name: string; budget: number; wishlist: WishlistDraft };
 
 export function hasWishlistContent({ items, preferences, interests, avoid }: WishlistDraft): boolean {
   return Boolean(items.length || preferences || interests || avoid);

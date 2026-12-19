@@ -25,10 +25,15 @@ function findSampleIdeas(category: string, budget: number, context: string) {
     .sort((a, b) => relevance(b) - relevance(a)).slice(0, giftConciergeLimits.ideas);
 }
 
-type ConciergeProps = { budget: number; events: Exchange[]; eventsLoading: boolean; signedIn: boolean };
+export type RecipientGiftContext = { budget: number; interests: string; preferences: string; avoid: string };
+type ConciergeProps = { budget: number; events: Exchange[]; eventsLoading: boolean; signedIn: boolean; recipientContext?: RecipientGiftContext };
 
-export function ConciergePage({ budget, events, eventsLoading, signedIn }: ConciergeProps) {
-  const [context, setContext] = useState('');
+export function ConciergePage({ budget, events, eventsLoading, signedIn, recipientContext }: ConciergeProps) {
+  const [context, setContext] = useState(() => recipientContext ? [
+    recipientContext.interests && `Interests: ${recipientContext.interests}`,
+    recipientContext.avoid && `Avoid: ${recipientContext.avoid}`,
+    recipientContext.preferences && `Preferences: ${recipientContext.preferences}`,
+  ].filter(Boolean).join('. ').slice(0, contextLimit) : '');
   const [results, setResults] = useState<GiftIdea[]>();
   const [source, setSource] = useState<GiftResponse['source'] | 'sample'>('sample');
   const [generating, setGenerating] = useState(false);
@@ -130,7 +135,7 @@ export function ConciergePage({ budget, events, eventsLoading, signedIn }: Conci
               <label className="concierge-field">Maximum budget (₹)
                 <span className="concierge-input-shell">
                   <span className="concierge-input-icon"><Coins size={23} aria-hidden="true" /></span>
-                  <input name="budget" type="number" min={1} max={giftConciergeLimits.budget} step={1} defaultValue={budget} disabled={generating} required />
+                  <input name="budget" type="number" min={1} max={giftConciergeLimits.budget} step={1} defaultValue={Math.min(recipientContext?.budget ?? budget, giftConciergeLimits.budget)} disabled={generating} required />
                 </span>
               </label>
             </div>
@@ -142,6 +147,7 @@ export function ConciergePage({ budget, events, eventsLoading, signedIn }: Conci
               </span>
             </label>
             <div className="concierge-generate-area">
+              {recipientContext && <p className="concierge-usage-hint">Review the selected recipient preferences before sharing this context with the AI provider.</p>}
               <Button type="submit" className="button button-primary concierge-generate" disabled={Boolean(saving)} loading={generating} loadingLabel="Generating gift ideas"><Sparkles aria-hidden="true" /> Get Gift Ideas</Button>
               {signedIn && <p className="concierge-usage-hint">Up to {giftConciergeLimits.perUserPerDay} new AI requests daily · Repeat requests reuse saved ideas</p>}
               {generating && <span className="visually-hidden" role="status">Finding gift ideas…</span>}

@@ -52,7 +52,7 @@ export function parseWishlistDraft(value: Record<string, unknown>): WishlistDraf
   return { items, preferences, interests, avoid };
 }
 
-// The future draw module must pass an assignment and both memberships from trusted storage.
+// Assignment details and membership evidence come only from trusted storage.
 export function canReadWishlist({ record, viewerId, ownerId, viewerIsMember, ownerIsMember, assignment }: {
   record: ExchangeRecord;
   viewerId: string;
@@ -63,7 +63,7 @@ export function canReadWishlist({ record, viewerId, ownerId, viewerIsMember, own
 }): boolean {
   if (!viewerIsMember || !ownerIsMember) return false;
   if (viewerId === ownerId) return true;
-  return record.exchange.status === 'active' && assignment?.eventKey === record.id
+  return (record.exchange.status === 'active' || record.exchange.status === 'completed') && assignment?.eventKey === record.id
     && assignment.santaId === viewerId && assignment.recipientId === ownerId;
 }
 
@@ -116,6 +116,16 @@ async function ownWishlist(userId: string, eventId: string): Promise<WishlistSna
 export async function getWishlist(userId: string, eventId: string): Promise<WishlistView | Failure> {
   const current = await ownWishlist(userId, eventId);
   return current ? view(current.record, current.membership, current.saved) : unavailable;
+}
+
+export async function readAssignedWishlist(record: ExchangeRecord, viewerId: string, assignment: { eventKey: string; santaId: string; recipientId: string }): Promise<WishlistDraft | undefined> {
+  const ownerId = assignment.recipientId;
+  const eventId = (id: string) => id === record.eventOwnerId ? record.exchange.id : memberEventId(record);
+  const recipient = await ownWishlist(ownerId, eventId(ownerId));
+  const viewer = viewerId === record.eventOwnerId ? true : await getMembership(viewerId, eventId(viewerId));
+  const viewerIsMember = viewer === true || Boolean(viewer && viewer.eventKey === record.id && membershipState(viewer) === 'joined');
+  if (!recipient || recipient.record.id !== record.id || !canReadWishlist({ record: recipient.record, viewerId, ownerId, viewerIsMember, ownerIsMember: true, assignment })) return;
+  return recipient.saved?.draft ?? emptyDraft;
 }
 
 export async function changeWishlist(userId: string, eventId: string, revision: string | null, change: WishlistChange): Promise<WishlistView | Failure> {

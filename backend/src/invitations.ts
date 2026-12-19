@@ -124,10 +124,10 @@ export async function joinInvitation(userId: string, token: string): Promise<{ e
       { Put: { TableName, Item: membership, ...(previous ? membershipCondition(previous) : { ConditionExpression: 'attribute_not_exists(id)' }) } },
       { Update: {
         TableName, Key: { id: event.id },
-        UpdateExpression: 'SET exchange.participants = exchange.participants + :one',
+        UpdateExpression: 'SET exchange.participants = exchange.participants + :one, drawRevision = :nextDrawRevision',
         ConditionExpression: `${acceptingRegistrations} AND invitation.#token = :token AND invitation.expiresAt > :now`,
         ExpressionAttributeNames: { '#status': 'status', '#token': 'token' },
-        ExpressionAttributeValues: { ':one': 1, ':scheduled': 'scheduled', ':open': 'open', ':token': token, ':now': Date.now() },
+        ExpressionAttributeValues: { ':one': 1, ':scheduled': 'scheduled', ':open': 'open', ':token': token, ':now': Date.now(), ':nextDrawRevision': randomUUID() },
       } },
     ])) return { eventId };
   }

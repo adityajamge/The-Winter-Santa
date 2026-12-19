@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client-cognito-identity-provider';
-import { paginateQuery } from '@aws-sdk/lib-dynamodb';
-import { membersByEventIndex, type Participant, type ParticipantRoster } from './exchanges-contract.ts';
-import { db, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
+import type { Participant, ParticipantRoster } from './exchanges-contract.ts';
+import { drawRevisionCondition, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readEventMemberships, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
 import { readWishlistReadiness } from './wishlists.ts';
 
 const cognito = new CognitoIdentityProviderClient({});
@@ -12,7 +11,7 @@ const membershipMissing: Failure = { status: 404, message: 'Participant not foun
 const eventClosed: Failure = { status: 409, message: 'Membership changes are unavailable after the draw or when an event is cancelled.' };
 const membershipChanged: Failure = { status: 409, message: 'This membership changed. Refresh the roster and try again.' };
 
-async function participantName(id: string, role: Participant['role']): Promise<string> {
+export async function participantName(id: string, role: Participant['role']): Promise<string> {
   const pool = process.env.USER_POOL_ID;
   if (pool) {
     const { Users } = await cognito.send(new ListUsersCommand({ UserPoolId: pool, Filter: `sub = ${JSON.stringify(id)}`, Limit: 1 }));
@@ -31,17 +30,7 @@ export async function listParticipants(userId: string, eventId: string): Promise
   const { record, membership } = access;
   const isOrganizer = record.eventOwnerId === userId;
   const canManageMembership = record.exchange.status === 'scheduled';
-  const memberships = new Map<string, MembershipRecord>();
-  if (membership) memberships.set(membership.id, membership);
-
-  const pages = paginateQuery({ client: db }, {
-    TableName: tableName(), IndexName: membersByEventIndex,
-    KeyConditionExpression: 'eventKey = :eventKey', ExpressionAttributeValues: { ':eventKey': record.id },
-  });
-  for await (const page of pages) {
-    const current = await Promise.all((page.Items ?? []).map(({ id }) => readMembership(id)));
-    for (const member of current) if (member?.eventKey === record.id) memberships.set(member.id, member);
-  }
+  const memberships = new Map((await readEventMemberships(record)).map((member) => [member.id, member]));
   if (membership) {
     const current = await readMembership(membership.id);
     if (!current || membershipState(current) !== 'joined') return eventMissing;
@@ -113,10 +102,12 @@ export async function changeMembership(
       TableName, Key: { id: event.id }, ConditionExpression: 'exchange.#status = :scheduled',
       ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':scheduled': 'scheduled' },
     };
+    const remainingRules = (event.mutualExclusions ?? []).filter(({ firstId, secondId }) => firstId !== targetId && secondId !== targetId);
+    const revision = drawRevisionCondition(event);
     const eventChange: Transaction[number] = isApproval ? { ConditionCheck: openEvent } : { Update: {
-      ...openEvent, UpdateExpression: 'SET exchange.participants = exchange.participants - :one',
-      ConditionExpression: `${openEvent.ConditionExpression} AND exchange.participants > :one`,
-      ExpressionAttributeValues: { ...openEvent.ExpressionAttributeValues, ':one': 1 },
+      ...openEvent, UpdateExpression: 'SET exchange.participants = exchange.participants - :one, drawRevision = :nextDrawRevision, mutualExclusions = :rules, exchange.exclusions = :ruleCount',
+      ConditionExpression: `${openEvent.ConditionExpression} AND exchange.participants > :one AND ${revision.expression}`,
+      ExpressionAttributeValues: { ...openEvent.ExpressionAttributeValues, ...revision.values, ':one': 1, ':nextDrawRevision': randomUUID(), ':rules': remainingRules, ':ruleCount': remainingRules.length },
     } };
     if (await writeTransaction([
       { Put: { TableName, Item: updated, ...membershipCondition(member) } },

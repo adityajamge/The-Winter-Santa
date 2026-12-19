@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import { eventsOwnerIndex, type CreateExchangeRequest, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
+import { eventsOwnerIndex, membersByEventIndex, type CreateExchangeRequest, type ExclusionRule, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
 
 export type ExchangeRecord = {
   id: string;
@@ -9,6 +9,8 @@ export type ExchangeRecord = {
   createdAt: string;
   exchange: Omit<ExchangeDetails, 'registrationState'> & { registrationState?: RegistrationState };
   invitation?: { token: string; expiresAt: number };
+  mutualExclusions?: ExclusionRule[];
+  drawRevision?: string;
 };
 
 export type MembershipRecord = {
@@ -67,6 +69,25 @@ export function membershipVersion(membership: MembershipRecord): string {
   return membership.version ?? membership.createdAt;
 }
 
+export function drawRevisionCondition(record: ExchangeRecord) {
+  return record.drawRevision
+    ? { expression: 'drawRevision = :drawRevision', values: { ':drawRevision': record.drawRevision } }
+    : { expression: 'attribute_not_exists(drawRevision)', values: {} };
+}
+
+export async function readEventMemberships(record: ExchangeRecord): Promise<MembershipRecord[]> {
+  const memberships = new Map<string, MembershipRecord>();
+  const pages = paginateQuery({ client: db }, {
+    TableName: tableName(), IndexName: membersByEventIndex,
+    KeyConditionExpression: 'eventKey = :eventKey', ExpressionAttributeValues: { ':eventKey': record.id },
+  });
+  for await (const page of pages) {
+    const current = await Promise.all((page.Items ?? []).map(({ id }) => readMembership(id)));
+    for (const member of current) if (member?.eventKey === record.id) memberships.set(member.id, member);
+  }
+  return [...memberships.values()];
+}
+
 export function membershipCondition(membership: MembershipRecord) {
   return {
     ConditionExpression: membership.version ? '#version = :expected' : 'attribute_not_exists(#version) AND createdAt = :expected',
@@ -89,9 +110,9 @@ export async function writeTransaction(items: Transaction): Promise<boolean> {
 }
 
 export function exchangeForUser(record: ExchangeRecord, userId: string): SavedExchange {
-  const { id, name, budget, drawDate, participants, status, exclusions } = record.exchange;
+  const { id, name, budget, drawDate, participants, status } = record.exchange;
   const isOrganizer = record.eventOwnerId === userId;
-  return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, registrationState: registrationStateOf(record), exclusions, isOrganizer };
+  return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, registrationState: registrationStateOf(record), exclusions: record.mutualExclusions?.length ?? 0, isOrganizer };
 }
 
 export function registrationStateOf(record: ExchangeRecord): RegistrationState {

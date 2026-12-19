@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type ExclusionRule, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 
@@ -63,6 +63,28 @@ export async function loadEvent(id: string, signal: AbortSignal): Promise<Exchan
 export async function loadParticipants(id: string, signal: AbortSignal): Promise<ParticipantRoster> {
   const { roster } = await requestEvents<{ roster: ParticipantRoster }>(`${eventsPath}/${encodeURIComponent(id)}/participants`, { signal });
   return { ...roster, readyCount: roster.readyCount ?? 0, pendingCount: roster.pendingCount ?? roster.count };
+}
+
+export async function loadExclusions(id: string, signal: AbortSignal): Promise<ExclusionRule[]> {
+  const { rules } = await requestEvents<{ rules: ExclusionRule[] }>(`${eventsPath}/${encodeURIComponent(id)}/exclusions`, { signal });
+  return rules;
+}
+
+export async function changeExclusion(id: string, rule: ExclusionRule, add: boolean): Promise<ExclusionRule[]> {
+  const { rules } = await requestEvents<{ rules: ExclusionRule[] }>(`${eventsPath}/${encodeURIComponent(id)}/exclusions`, {
+    method: add ? 'POST' : 'DELETE', body: JSON.stringify(rule),
+  });
+  return rules;
+}
+
+export async function runSecretSantaDraw(id: string): Promise<Exchange> {
+  const { event } = await requestEvents<{ event: SavedExchange }>(`${eventsPath}/${encodeURIComponent(id)}/draw`, { method: 'POST' });
+  return withArtwork(event);
+}
+
+export async function loadRecipient(id: string, signal: AbortSignal): Promise<RecipientDetails> {
+  const { recipient } = await requestEvents<{ recipient: RecipientDetails }>(`${eventsPath}/${encodeURIComponent(id)}/recipient`, { signal });
+  return recipient;
 }
 
 export async function loadWishlist(id: string, signal: AbortSignal): Promise<WishlistView> {

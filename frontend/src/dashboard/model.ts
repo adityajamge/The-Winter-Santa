@@ -7,13 +7,12 @@ export const eventArtwork = [gifts, cabin, snowman];
 
 export type Exchange = SavedExchange & {
   image: string;
-  recipient?: string;
 };
 
 export const initialEvents: Exchange[] = [
-  { id: 'office', name: 'Office Secret Santa', participants: 0, budget: 500, drawDate: '2026-12-15', status: 'active', registrationState: 'closed', image: gifts, isOrganizer: false, exclusions: 3, recipient: 'Rahul M.' },
-  { id: 'family', name: 'Family Gift Exchange', participants: 0, budget: 1000, drawDate: '2026-12-20', status: 'scheduled', registrationState: 'open', image: cabin, isOrganizer: false, exclusions: 2 },
-  { id: 'college', name: 'College Crew Santa', participants: 0, budget: 750, drawDate: '2026-12-12', status: 'completed', registrationState: 'closed', image: snowman, isOrganizer: false, exclusions: 1, recipient: 'Meera S.' },
+  { id: 'office', name: 'Office Secret Santa', participants: 0, budget: 500, drawDate: '2026-12-15', status: 'active', registrationState: 'closed', image: gifts, isOrganizer: false, exclusions: 0 },
+  { id: 'family', name: 'Family Gift Exchange', participants: 0, budget: 1000, drawDate: '2026-12-20', status: 'scheduled', registrationState: 'open', image: cabin, isOrganizer: false, exclusions: 0 },
+  { id: 'college', name: 'College Crew Santa', participants: 0, budget: 750, drawDate: '2026-12-12', status: 'completed', registrationState: 'closed', image: snowman, isOrganizer: false, exclusions: 0 },
 ];
 
 export const giftIdeas = [
@@ -32,9 +31,6 @@ export const initialMessages: ChatMessage[] = [
   { id: '1', sender: 'santa', text: 'Hi! Your Secret Santa here. Is there a colour you reach for most often?' },
   { id: '2', sender: 'santa', text: 'Would a mystery or a cozy read be more your style?' },
 ];
-
-export const deliveryStages = ['Preparing', 'Purchased', 'Wrapped', 'Dispatched', 'Delivered'] as const;
-export type DeliveryStage = typeof deliveryStages[number];
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });

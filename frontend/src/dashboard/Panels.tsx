@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
-import { deliveryStages, formatBudget, formatDrawDate, type ChatMessage, type DeliveryStage, type Exchange } from './model';
+import { formatBudget, formatDrawDate, type ChatMessage, type Exchange } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -77,9 +77,7 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
   );
 }
 
-export function EventDetails({ exchange, delivery, onDelivery, onInvite, onWishlist, participants, lifecycle }: { exchange: Exchange; delivery: DeliveryStage; onDelivery: (value: DeliveryStage) => void; onInvite?: () => void; onWishlist?: () => void; participants?: ReactNode; lifecycle?: ReactNode }) {
-  const [revealed, setRevealed] = useState(false);
-
+export function EventDetails({ exchange, onInvite, onWishlist, participants, lifecycle, draw }: { exchange: Exchange; onInvite?: () => void; onWishlist?: () => void; participants?: ReactNode; lifecycle?: ReactNode; draw?: ReactNode }) {
   return (
     <div className="panel-stack">
       <div className="event-badges"><EventStatusBadge status={exchange.status} /><RegistrationBadge state={exchange.registrationState} /></div>
@@ -94,17 +92,8 @@ export function EventDetails({ exchange, delivery, onDelivery, onInvite, onWishl
         {onWishlist && <Button type="button" className="button button-secondary" onClick={onWishlist}><Heart size={18} /> My Wishlist</Button>}
       </div>}
       {participants}
-      {!lifecycle && <section className="panel-section">
-        <h3><LockKeyhole size={18} /> Private draw</h3>
-        <p>{exchange.exclusions === 1 ? '1 excluded pair' : `${exchange.exclusions} excluded pairs`}. A valid draw skips self-matches and all excluded pairs.</p>
-        {exchange.recipient && !revealed && <Button type="button" className="button button-primary button-small" onClick={() => setRevealed(true)}><Gift size={17} /> Reveal my recipient</Button>}
-        {exchange.recipient && revealed && <div className="reveal-card" role="status"><Gift size={28} /><div><small>Your demo recipient</small><strong>{exchange.recipient}</strong></div></div>}
-        {!exchange.recipient && <p className="field-hint">Your recipient appears here once the draw is ready.</p>}
-      </section>}
-      {lifecycle && exchange.status === 'scheduled' && <p className="field-hint">The Secret Santa draw is pending.</p>}
-      {exchange.status === 'active' && (
-        <label className="panel-label">Gift delivery<select value={delivery} onChange={(event) => onDelivery(event.target.value as DeliveryStage)}>{deliveryStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
-      )}
+      {draw}
+      {!draw && exchange.status === 'scheduled' && <p className="field-hint">The Secret Santa draw is pending.</p>}
     </div>
   );
 }

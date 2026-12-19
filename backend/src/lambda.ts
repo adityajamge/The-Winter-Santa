@@ -4,7 +4,7 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventDrawPath, eventExclusionsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
@@ -13,6 +13,7 @@ import { changeMembership, listParticipants, type MembershipAction } from './par
 import { changeWishlist, getWishlist, parseWishlistDraft } from './wishlists.ts';
 import { giftConciergePath } from './concierge-contract.ts';
 import { generateGiftIdeas, parseGiftRequest } from './concierge.ts';
+import { changeExclusion, getRecipient, listExclusions, parseExclusion, runDraw } from './draw.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -39,6 +40,8 @@ const privateRoutes = new Set([
   `POST ${eventLifecyclePath}`,
   `GET ${eventWishlistPath}`, `PUT ${eventWishlistPath}`, `PUT ${eventReadinessPath}`,
   `POST ${giftConciergePath}`,
+  `GET ${eventExclusionsPath}`, `POST ${eventExclusionsPath}`, `DELETE ${eventExclusionsPath}`,
+  `POST ${eventDrawPath}`, `GET ${eventRecipientPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -117,6 +120,11 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       return 'status' in roster ? json(roster.status, { message: roster.message }) : json(200, { roster });
     }
 
+    if (routeKey === `GET ${eventRecipientPath}`) {
+      const result = await getRecipient(userId, eventId);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { recipient: result });
+    }
+
     if (routeKey === `GET ${eventWishlistPath}`) {
       const wishlist = await getWishlist(userId, eventId);
       return 'statusCode' in wishlist ? json(wishlist.statusCode, { message: wishlist.message }) : json(200, { wishlist });
@@ -153,6 +161,20 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     }
 
     if (!uuidPattern.test(eventId)) return json(404, { message: 'Event not found.' });
+    if (routeKey === `GET ${eventExclusionsPath}`) {
+      const result = await listExclusions(userId, eventId);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { rules: result });
+    }
+    if (routeKey === `POST ${eventExclusionsPath}` || routeKey === `DELETE ${eventExclusionsPath}`) {
+      const rule = parseExclusion(parseBody(event));
+      if (!rule) return json(400, { message: 'Choose two different participants.' });
+      const result = await changeExclusion(userId, eventId, rule, routeKey.startsWith('POST'));
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { rules: result });
+    }
+    if (routeKey === `POST ${eventDrawPath}`) {
+      const result = await runDraw(userId, eventId);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { event: result });
+    }
     if (routeKey === `POST ${eventLifecyclePath}`) {
       const action = parseBody(event)?.action;
       if (!isLifecycleAction(action)) return json(400, { message: 'Choose a valid event action.' });

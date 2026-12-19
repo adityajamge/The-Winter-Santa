@@ -2,27 +2,28 @@ import { Button, ButtonLink } from './components/Button';
 import { Snowfall } from './components/Snowfall';
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
-import type { CreateExchangeRequest } from '../../backend/src/exchanges-contract';
+import type { CreateExchangeRequest, RecipientDetails } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { CreateEvent, EventDetails, Messages, Notifications, Panel } from './dashboard/Panels';
-import { ConciergePage } from './dashboard/Concierge';
+import { ConciergePage, type RecipientGiftContext } from './dashboard/Concierge';
 import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
+import { DrawControls, ExclusionManager, RecipientReveal } from './dashboard/SecretSanta';
 import { WishlistPage } from './dashboard/Wishlist';
 import { MyEventsPage } from './dashboard/MyEvents';
 import { AccountMenu } from './dashboard/AccountMenu';
 import { EventSkeletons, ProfileLoading, Skeleton } from './dashboard/Loading';
 import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
-import { eventArtwork, giftIdeas, initialEvents, initialMessages, type DeliveryStage, type Exchange } from './dashboard/model';
+import { eventArtwork, giftIdeas, initialEvents, initialMessages, type Exchange } from './dashboard/model';
 
 const ProfilePage = lazy(() => import('./dashboard/Profile').then((module) => ({ default: module.ProfilePage })));
 
 const titles = {
   create: 'Create Event', events: 'My Events', wishlist: 'My Wishlist',
   concierge: 'AI Gift Concierge', messages: 'Anonymous Santa Chat', profile: 'Profile',
-  notifications: 'Notifications', invite: 'Invite Friends',
+  notifications: 'Notifications', invite: 'Invite Friends', exclusions: 'Manage Exclusions',
 };
 
 type PanelView = keyof typeof titles | 'event';
@@ -94,7 +95,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const [unread, setUnread] = useState(initialMessages.length);
   const [notificationUnread, setNotificationUnread] = useState(true);
   const [panel, setPanel] = useState<PanelState>();
-  const [delivery, setDelivery] = useState<Record<string, DeliveryStage>>({});
+  const [giftContext, setGiftContext] = useState<RecipientGiftContext>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -109,6 +110,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     function onHistoryChange() {
       setRoute(currentAppRoute());
       setWishlistEventId(wishlistEventFromUrl());
+      setGiftContext(undefined);
       setPanel(undefined);
       setMenuOpen(false);
     }
@@ -197,6 +199,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     if (window.location.pathname + window.location.search + window.location.hash !== target) window.history.pushState(null, '', target);
     setRoute(nextRoute);
     setWishlistEventId(nextRoute === wishlistRoute ? eventId : undefined);
+    setGiftContext(undefined);
     setPanel(undefined);
     setMenuOpen(false);
     if (signedIn && eventsStatus !== 'loading' && (nextRoute === eventsRoute || nextRoute === wishlistRoute) && route !== nextRoute) refreshEvents();
@@ -264,6 +267,11 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   function applyLifecycle(event: Exchange) {
     setEvents((current) => current.map((item) => item.id === event.id ? event : item));
     refreshEvents();
+  }
+
+  function openRecipientConcierge(recipient: RecipientDetails) {
+    navigatePage(conciergeRoute);
+    setGiftContext({ budget: recipient.budget, interests: recipient.wishlist.interests, preferences: recipient.wishlist.preferences, avoid: recipient.wishlist.avoid });
   }
 
   const selectedEvent = events.find((event) => event.id === panel?.id);
@@ -342,7 +350,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
         {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense>
           : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} onCreate={() => openPanel('create')} onInvite={(id) => openPanel('invite', id)} onView={(id) => openPanel('event', id)} onWishlist={signedIn ? (id) => openPanel('wishlist', id) : undefined} />
           : route === wishlistRoute ? <WishlistPage events={signedIn ? events : []} loading={signedIn && eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} selectedId={wishlistEventId} onSelect={selectWishlistEvent} onViewEvent={viewWishlistEvent} onBrowseEvents={(event) => followPage(event, eventsRoute)} />
-          : route === conciergeRoute ? <ConciergePage events={signedIn ? events : []} budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} eventsLoading={signedIn && eventsListLoading} signedIn={signedIn} />
+          : route === conciergeRoute ? <ConciergePage key={giftContext ? 'recipient' : 'general'} recipientContext={giftContext} events={signedIn ? events : []} budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} eventsLoading={signedIn && eventsListLoading} signedIn={signedIn} />
           : <div className="dashboard-content content-width">
           <section className="overview" aria-label="Exchange overview">
             <dl className="stats-card" aria-busy={initialEventsLoading}>
@@ -394,12 +402,14 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               exchange={selectedEvent}
               participants={signedIn && <Participants key={selectedEvent.status} event={selectedEvent} onChange={refreshEvents} onLeave={() => leaveEvent(selectedEvent.id)} />}
               lifecycle={signedIn && <LifecycleActions event={selectedEvent} onUpdate={applyLifecycle} onRefresh={refreshEvents} />}
-              delivery={delivery[selectedEvent.id] ?? 'Preparing'}
-              onDelivery={(value) => setDelivery((current) => ({ ...current, [selectedEvent.id]: value }))}
+              draw={signedIn && (selectedEvent.status === 'scheduled' && selectedEvent.isOrganizer
+                ? <DrawControls event={selectedEvent} onManageExclusions={() => openPanel('exclusions', selectedEvent.id)} onDraw={applyLifecycle} onRefresh={refreshEvents} />
+                : (selectedEvent.status === 'active' || selectedEvent.status === 'completed') && <RecipientReveal event={selectedEvent} onGiftIdeas={openRecipientConcierge} />)}
               onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined}
               onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined}
             />
           )}
+          {panel.view === 'exclusions' && selectedEvent && <ExclusionManager event={selectedEvent} onBack={() => openPanel('event', selectedEvent.id)} onChange={(count) => { setEvents((current) => current.map((item) => item.id === selectedEvent.id ? { ...item, exclusions: count } : item)); refreshEvents(); }} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
