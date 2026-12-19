@@ -1,7 +1,8 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { EventStatus, LifecycleAction, RegistrationState, SavedExchange } from './exchanges-contract.ts';
-import { db, eventKey, exchangeForUser, getExchangeRecord, registrationStateOf, tableName, type ExchangeRecord } from './exchanges.ts';
+import { db, eventKey, exchangeForUser, getExchangeRecord, maxTransactionAttempts, registrationStateOf, tableName, writeTransaction, type ExchangeRecord } from './exchanges.ts';
+import { championshipEventClosure, notifyChampionshipMembership } from './championship-store.ts';
 
 const transitions: Record<LifecycleAction, {
   from: EventStatus;
@@ -22,6 +23,22 @@ export function isLifecycleAction(action: unknown): action is LifecycleAction {
 export async function updateLifecycle(ownerId: string, eventId: string, action: LifecycleAction): Promise<SavedExchange | { statusCode: 404 | 409; message: string }> {
   const { from, to, registrationState, error } = transitions[action];
   const id = eventKey(ownerId, eventId);
+  if (action === 'cancel' || action === 'complete') {
+    for (let attempt = 0; attempt < maxTransactionAttempts; attempt++) {
+      const record = await getExchangeRecord(id);
+      if (!record) return { statusCode: 404, message: 'Event not found.' };
+      if (record.exchange.status === to) return exchangeForUser(record, ownerId);
+      if (record.exchange.status !== from) return { statusCode: 409, message: error };
+      const updated = { ...record, exchange: { ...record.exchange, status: to, registrationState } };
+      if (await writeTransaction([{ Update: { TableName: tableName(), Key: { id }, ConditionExpression: 'exchange.#status = :from',
+        UpdateExpression: 'SET exchange.#status = :to, exchange.registrationState = :registration', ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':from': from, ':to': to, ':registration': registrationState } } }, ...await championshipEventClosure(record)])) {
+        await notifyChampionshipMembership(record);
+        return exchangeForUser(updated, ownerId);
+      }
+    }
+    return { statusCode: 409, message: 'The event changed. Refresh and retry.' };
+  }
   try {
     const { Attributes } = await db.send(new UpdateCommand({
       TableName: tableName(), Key: { id },

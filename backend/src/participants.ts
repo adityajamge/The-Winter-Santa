@@ -3,6 +3,7 @@ import { CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client
 import type { Participant, ParticipantRoster } from './exchanges-contract.ts';
 import { drawRevisionCondition, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readAssignmentVersion, readEventMemberships, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
 import { readWishlistReadiness } from './wishlists.ts';
+import { championshipDeparture, notifyChampionshipMembership } from './championship-store.ts';
 
 const cognito = new CognitoIdentityProviderClient({});
 type Failure = { status: 403 | 404 | 409; message: string };
@@ -115,7 +116,11 @@ export async function changeMembership(
     if (await writeTransaction([
       { Put: { TableName, Item: updated, ...membershipCondition(member) } },
       eventChange,
-    ])) return;
+      ...(!isApproval ? await championshipDeparture(event, targetId) : []),
+    ])) {
+      if (!isApproval) await notifyChampionshipMembership(event);
+      return;
+    }
   }
   return membershipChanged;
 }

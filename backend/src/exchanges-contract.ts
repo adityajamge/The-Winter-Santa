@@ -43,7 +43,7 @@ export type ExchangeDetails = ExchangeInput & {
 
 export type AssignmentChangeNotice = { version: number; changedAt: string };
 export type DropoutRequest = { id: string; requestedAt: string };
-export type SavedExchange = ExchangeDetails & { isOrganizer: boolean; assignmentVersion?: number; recipientChange?: AssignmentChangeNotice; giftRevision?: number; giftNotices?: GiftNotice[] };
+export type SavedExchange = ExchangeDetails & { isOrganizer: boolean; assignmentVersion?: number; recipientChange?: AssignmentChangeNotice; giftRevision?: number; giftNotices?: GiftNotice[]; championshipNotice?: import('./championship-contract.ts').ChampionshipNotice };
 
 export type Participant = {
   id: string;
