@@ -16,7 +16,7 @@ const registrationClosed: Failure = { status: 409, message: 'Registration for th
 const concurrentChange: Failure = { status: 409, message: 'The event or invitation just changed. Try again.' };
 
 // Older events have no registration state and are open while scheduled.
-const acceptingRegistrations = 'exchange.#status = :scheduled AND (attribute_not_exists(exchange.registrationState) OR exchange.registrationState = :open)';
+export const acceptingRegistrations = 'exchange.#status = :scheduled AND (attribute_not_exists(exchange.registrationState) OR exchange.registrationState = :open)';
 
 function invitationKey(token: string): string {
   return `INVITE#${createHash('sha256').update(token).digest('hex')}`;

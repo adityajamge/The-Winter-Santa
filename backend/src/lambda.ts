@@ -18,8 +18,9 @@ import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts'
 import { changeGiftStatus, getGiftProgress, parseGiftStatusUpdate } from './gifts.ts';
 import { getEventChat, isChatChannel, isChatCursor, parseChatMessage, sendEventChat } from './chat.ts';
 import { connectionDiscoverPath, connectionsPath, connectionSearchPath } from './connections-contract.ts';
-import { messageReadPath, messagesPath, messageThreadPath } from './direct-messages-contract.ts';
-import { getDirectThread, isFriendId, listConversations, markDirectRead, parseDirectMessage, parseDirectRead, sendDirectMessage } from './direct-messages.ts';
+import { messageInvitePath, messageInvitesPath, messageReadPath, messagesPath, messageThreadPath } from './direct-messages-contract.ts';
+import { getDirectThread, isFriendId, listConversations, markDirectRead, parseDirectMessage, parseDirectRead, sendDirectMessage, sendFriendInvite } from './direct-messages.ts';
+import { isInviteId, parseInviteAction, respondToInvite } from './friend-invites.ts';
 import { discoverConnections, findConnection, listConnections, parseConnectionEmail, parseConnectionUpdate, parseDiscoveryQuery, updateConnection } from './connections.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
@@ -54,6 +55,7 @@ const privateRoutes = new Set([
   `GET ${eventChatPath}`, `POST ${eventChatPath}`,
   `GET ${connectionsPath}`, `POST ${connectionsPath}`, `POST ${connectionSearchPath}`, `POST ${connectionDiscoverPath}`,
   `GET ${messagesPath}`, `GET ${messageThreadPath}`, `POST ${messageThreadPath}`, `PUT ${messageReadPath}`,
+  `POST ${messageInvitesPath}`, `POST ${messageInvitePath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -124,9 +126,23 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { connection: result });
     }
     if (routeKey === `GET ${messagesPath}`) return json(200, { conversations: await listConversations(userId) });
-    if (routeKey === `GET ${messageThreadPath}` || routeKey === `POST ${messageThreadPath}` || routeKey === `PUT ${messageReadPath}`) {
+    if ([`GET ${messageThreadPath}`, `POST ${messageThreadPath}`, `PUT ${messageReadPath}`, `POST ${messageInvitesPath}`, `POST ${messageInvitePath}`].includes(routeKey)) {
       const friendId = event.pathParameters?.friendId;
       if (!isFriendId(friendId)) return json(404, { message: 'This conversation is unavailable.' });
+      if (routeKey === `POST ${messageInvitesPath}`) {
+        const eventId = event.body && event.body.length <= 1024 ? parseBody(event)?.eventId : undefined;
+        if (typeof eventId !== 'string' || !uuidPattern.test(eventId)) return json(400, { message: 'Choose an event to invite your friend to.' });
+        const result = await sendFriendInvite(userId, friendId, eventId);
+        return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(201, result);
+      }
+      if (routeKey === `POST ${messageInvitePath}`) {
+        const inviteId = event.pathParameters?.inviteId;
+        const action = event.body && event.body.length <= 1024 ? parseInviteAction(parseBody(event)) : undefined;
+        if (!isInviteId(inviteId)) return json(404, { message: 'This invitation is unavailable.' });
+        if (!action) return json(400, { message: 'Choose accept or decline.' });
+        const result = await respondToInvite(userId, friendId, inviteId, action);
+        return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, result);
+      }
       if (routeKey === `GET ${messageThreadPath}`) {
         const { before } = event.queryStringParameters ?? {};
         if (before !== undefined && !isChatCursor(before)) return json(400, { message: 'Choose a valid message cursor.' });
