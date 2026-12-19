@@ -22,8 +22,6 @@ import { messageInvitePath, messageInvitesPath, messageReadPath, messagesPath, m
 import { getDirectThread, isFriendId, listConversations, markDirectRead, parseDirectMessage, parseDirectRead, sendDirectMessage, sendFriendInvite } from './direct-messages.ts';
 import { isInviteId, parseInviteAction, respondToInvite } from './friend-invites.ts';
 import { discoverConnections, findConnection, listConnections, parseConnectionEmail, parseConnectionUpdate, parseDiscoveryQuery, updateConnection } from './connections.ts';
-import { championshipPath, championshipRoomPath, championshipRoomsPath } from './championship-contract.ts';
-import { changeChampionship, changeChampionshipRoom, createChampionshipRoom, getChampionship, getChampionshipRoom } from './championship.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -58,7 +56,6 @@ const privateRoutes = new Set([
   `GET ${connectionsPath}`, `POST ${connectionsPath}`, `POST ${connectionSearchPath}`, `POST ${connectionDiscoverPath}`,
   `GET ${messagesPath}`, `GET ${messageThreadPath}`, `POST ${messageThreadPath}`, `PUT ${messageReadPath}`,
   `POST ${messageInvitesPath}`, `POST ${messageInvitePath}`,
-  `GET ${championshipPath}`, `POST ${championshipPath}`, `POST ${championshipRoomsPath}`, `GET ${championshipRoomPath}`, `POST ${championshipRoomPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -179,17 +176,6 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
 
     const eventId = event.pathParameters?.eventId ?? '';
     if (!uuidPattern.test(eventId) && !isInvitationToken(eventId)) return json(404, { message: 'Event not found.' });
-    if ([`GET ${championshipPath}`, `POST ${championshipPath}`, `POST ${championshipRoomsPath}`, `GET ${championshipRoomPath}`, `POST ${championshipRoomPath}`].includes(routeKey)) {
-      if (event.body && event.body.length > 16_384) return json(400, { message: 'Championship request is too large.' });
-      const roomId = event.pathParameters?.roomId ?? '';
-      const body = parseBody(event);
-      const result = routeKey === `GET ${championshipPath}` ? await getChampionship(userId, eventId)
-        : routeKey === `POST ${championshipPath}` ? await changeChampionship(userId, eventId, body)
-        : routeKey === `POST ${championshipRoomsPath}` ? await createChampionshipRoom(userId, eventId, body)
-        : routeKey === `GET ${championshipRoomPath}` ? await getChampionshipRoom(userId, eventId, roomId)
-        : await changeChampionshipRoom(userId, eventId, roomId, body);
-      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, result);
-    }
     if (routeKey === `GET ${eventDetailsPath}`) {
       const exchange = await getExchange(userId, eventId);
       return exchange ? json(200, { event: exchange }) : json(404, { message: 'Event not found.' });

@@ -59,9 +59,8 @@ function eventFromUrl() {
   return currentAppRoute() === eventRoute ? new URLSearchParams(window.location.search).get('event') ?? undefined : undefined;
 }
 
-function eventSectionFromUrl(): 'overview' | 'chat' | 'championship' {
-  const tab = new URLSearchParams(window.location.search).get('tab');
-  return currentAppRoute() === eventRoute && (tab === 'chat' || tab === 'championship') ? tab : 'overview' as const;
+function eventSectionFromUrl() {
+  return currentAppRoute() === eventRoute && new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' as const : 'overview' as const;
 }
 
 function giftNoticeKey(eventId: string, notice: GiftNotice) {
@@ -123,7 +122,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const [notificationUnread, setNotificationUnread] = useState(true);
   const [seenRecipientChanges, setSeenRecipientChanges] = useState<Record<string, number>>({});
   const [seenGiftNotices, setSeenGiftNotices] = useState<Record<string, number>>({});
-  const [seenChampionshipNotices, setSeenChampionshipNotices] = useState<Record<string, number>>({});
   const [panel, setPanel] = useState<PanelState>();
   const panelRef = useRef(panel);
   panelRef.current = panel;
@@ -220,7 +218,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
   useEffect(() => {
     if (route === eventRoute && eventId && window.location.pathname !== eventRoute) {
-      const params = new URLSearchParams({ event: eventId, ...(eventSection !== 'overview' && { tab: eventSection }) });
+      const params = new URLSearchParams({ event: eventId, ...(eventSection === 'chat' && { tab: 'chat' }) });
       window.history.replaceState(null, '', `${eventRoute}?${params}`);
     }
     const requestedId = route === eventRoute ? eventId : route === wishlistRoute ? wishlistEventId : undefined;
@@ -254,8 +252,8 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     refreshEvents();
   }
 
-  function navigatePage(nextRoute: AppRoute, eventId?: string, section: 'overview' | 'chat' | 'championship' = 'overview', friendId?: string) {
-    const target = (nextRoute === wishlistRoute || nextRoute === eventRoute) && eventId ? `${nextRoute}?${new URLSearchParams({ event: eventId, ...(nextRoute === eventRoute && section !== 'overview' && { tab: section }) })}`
+  function navigatePage(nextRoute: AppRoute, eventId?: string, section: 'overview' | 'chat' = 'overview', friendId?: string) {
+    const target = (nextRoute === wishlistRoute || nextRoute === eventRoute) && eventId ? `${nextRoute}?${new URLSearchParams({ event: eventId, ...(nextRoute === eventRoute && section === 'chat' && { tab: 'chat' }) })}`
       : nextRoute === messagesRoute && friendId ? `${nextRoute}?${new URLSearchParams({ friend: friendId })}` : nextRoute;
     if (window.location.pathname + window.location.search + window.location.hash !== target) window.history.pushState(null, '', target);
     setRoute(nextRoute);
@@ -291,7 +289,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       setNotificationUnread(false);
       setSeenRecipientChanges((current) => ({ ...current, ...Object.fromEntries(events.filter((event) => event.recipientChange).map((event) => [event.id, event.recipientChange!.version])) }));
       setSeenGiftNotices((current) => ({ ...current, ...Object.fromEntries(events.flatMap((event) => (event.giftNotices ?? []).map((notice) => [giftNoticeKey(event.id, notice), notice.revision]))) }));
-      setSeenChampionshipNotices((current) => ({ ...current, ...Object.fromEntries(events.filter(event => event.championshipNotice).map(event => [event.id, event.championshipNotice!.revision])) }));
     }
     if (signedIn && eventsStatus !== 'loading' && view === 'invite') refreshEvents();
     setPanel({ view, id });
@@ -351,11 +348,9 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const scheduledEvents = events.filter((event) => event.status === 'scheduled');
   const changedAssignments = events.filter((event) => event.recipientChange);
   const giftEvents = events.filter((event) => event.giftNotices?.length);
-  const championshipEvents = events.filter(event => event.championshipNotice);
   const newAssignments = changedAssignments.filter((event) => event.recipientChange!.version > (seenRecipientChanges[event.id] ?? 0)).length;
   const newGiftNotices = giftEvents.reduce((count, event) => count + (event.giftNotices ?? []).filter((notice) => notice.revision > (seenGiftNotices[giftNoticeKey(event.id, notice)] ?? -1)).length, 0);
-  const newChampionshipNotices = championshipEvents.filter(event => event.championshipNotice!.revision > (seenChampionshipNotices[event.id] ?? 0)).length;
-  const unreadNotifications = (notificationUnread ? scheduledEvents.length : 0) + newAssignments + newGiftNotices + newChampionshipNotices;
+  const unreadNotifications = (notificationUnread ? scheduledEvents.length : 0) + newAssignments + newGiftNotices;
   const panelTitle = panel && titles[panel.view];
   const fullName = [account.attributes?.given_name?.trim(), account.attributes?.family_name?.trim()].filter(Boolean).join(' ') || account.attributes?.name?.trim();
   const firstName = signedIn ? account.attributes?.given_name?.trim() || fullName?.split(/\s+/)[0] || 'Friend' : 'Aditya';
@@ -475,7 +470,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       {panel && panelTitle && (
         <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
           {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
-          {panel.view === 'notifications' && <Notifications events={scheduledEvents} changes={changedAssignments} giftEvents={giftEvents} championshipEvents={championshipEvents} onViewEvent={(id) => openPanel('event', id)} onChampionship={(id) => navigatePage(eventRoute, id, 'championship')} />}
+          {panel.view === 'notifications' && <Notifications events={scheduledEvents} changes={changedAssignments} giftEvents={giftEvents} onViewEvent={(id) => openPanel('event', id)} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
         </Panel>
       )}

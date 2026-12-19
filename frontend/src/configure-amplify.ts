@@ -10,7 +10,7 @@ const [outputs] = Object.values(import.meta.glob<ProjectOutputs>('../../amplify_
   import: 'default',
 }));
 
-if (outputs && (import.meta.env.PROD || import.meta.env.MODE === 'aws')) {
+if (outputs) {
   const config = parseAmplifyConfig(outputs);
   const rest = outputs.custom?.API;
 

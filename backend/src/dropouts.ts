@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { DropoutAction, DropoutGiftConfirmation, DropoutRequest, GiftDirection, GiftNotice, SavedExchange } from './exchanges-contract.ts';
 import { assignmentVersion, assignmentVersionCondition, drawRevisionCondition, eventKey, exchangeForDraw, getAccessibleExchange, getExchangeRecord, getMembership, giftHistoryKey, giftTrackingOf, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readDrawRecord, tableName, trackingRevision, trackingRevisionCondition, writeTransaction, type DrawAssignment, type DrawRecord, type ExchangeRecord, type GiftHistoryRecord, type MembershipRecord } from './exchanges.ts';
 import { repairAssignments } from './matching.ts';
-import { championshipDeparture, notifyChampionshipMembership } from './championship-store.ts';
 
 type Failure = { statusCode: 403 | 404 | 409; message: string; confirmation?: DropoutGiftConfirmation };
 const missing: Failure = { statusCode: 404, message: 'Event or participant not found.' };
@@ -159,10 +158,7 @@ export async function applyDropout(ownerId: string, eventId: string, input: Drop
       ExpressionAttributeNames: { '#status': 'status' },
       ExpressionAttributeValues: { ...revision.values, ':active': 'active', ':count': record.exchange.participants, ':remaining': assignments.length, ':ruleCount': rules.length, ':rules': rules, ':nextRevision': randomUUID() },
     } },
-    ...await championshipDeparture(record, input.participantId),
   ])) return stale;
-
-  await notifyChampionshipMembership(record);
 
   return exchangeForDraw({ ...record, mutualExclusions: rules, exchange: { ...record.exchange, participants: assignments.length, exclusions: rules.length } }, ownerId, updated) ?? stale;
 }

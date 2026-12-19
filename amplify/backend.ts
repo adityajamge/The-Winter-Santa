@@ -1,44 +1,19 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { RemovalPolicy } from 'aws-cdk-lib';
-import { CfnStage, CorsHttpMethod, HttpApi, HttpIntegrationType, HttpMethod, HttpNoneAuthorizer, HttpRouteIntegration, IntegrationCredentials, PayloadFormatVersion, type HttpRouteIntegrationBindOptions, type HttpRouteIntegrationConfig } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
-import { PolicyStatement, Role, ServicePrincipal, type IRole } from 'aws-cdk-lib/aws-iam';
-import type { IFunction } from 'aws-cdk-lib/aws-lambda';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { giftConciergePath } from '../backend/src/concierge-contract.ts';
 import { connectionDiscoverPath, connectionSearchPath, connectionsPath } from '../backend/src/connections-contract.ts';
 import { messageInvitePath, messageInvitesPath, messageReadPath, messagesPath, messageThreadPath } from '../backend/src/direct-messages-contract.ts';
 import { eventChatPath, eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
-import { championshipPath, championshipRoomPath, championshipRoomsPath } from '../backend/src/championship-contract.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
 import { storage } from './storage/resource.ts';
 
 const backend = defineBackend({ auth, apiFunction, storage });
-
-// The stock Lambda integration adds one resource-policy statement to the function for every route, and a Lambda
-// policy is limited to 20 KB. With 40+ routes that limit is reached, so no further route can be added. Instead,
-// API Gateway assumes this role to invoke the function, which needs no per-route statements at all.
-class RoleLambdaIntegration extends HttpRouteIntegration {
-  private readonly handler: IFunction;
-  private readonly role: IRole;
-
-  constructor(id: string, handler: IFunction, role: IRole) {
-    super(id);
-    this.handler = handler;
-    this.role = role;
-  }
-
-  public bind(_options: HttpRouteIntegrationBindOptions): HttpRouteIntegrationConfig {
-    return {
-      type: HttpIntegrationType.AWS_PROXY,
-      uri: this.handler.functionArn,
-      payloadFormatVersion: PayloadFormatVersion.VERSION_2_0,
-      credentials: IntegrationCredentials.fromRole(this.role),
-    };
-  }
-}
 backend.storage.resources.cfnResources.cfnBucket.publicAccessBlockConfiguration = {
   blockPublicAcls: true,
   blockPublicPolicy: true,
@@ -61,12 +36,7 @@ const httpApi = new HttpApi(apiStack, 'HttpApi', {
   },
 });
 
-const invokeRole = new Role(apiStack, 'ApiInvokeRole', { assumedBy: new ServicePrincipal('apigateway.amazonaws.com') });
-invokeRole.addToPolicy(new PolicyStatement({
-  actions: ['lambda:InvokeFunction'],
-  resources: [backend.apiFunction.resources.lambda.functionArn, `${backend.apiFunction.resources.lambda.functionArn}:*`],
-}));
-const integration = new RoleLambdaIntegration('ApiIntegration', backend.apiFunction.resources.lambda, invokeRole);
+const integration = new HttpLambdaIntegration('ApiIntegration', backend.apiFunction.resources.lambda);
 httpApi.addRoutes({
   path: healthPath,
   methods: [HttpMethod.GET],
@@ -89,9 +59,6 @@ httpApi.addRoutes({ path: eventDropoutRequestPath, methods: [HttpMethod.POST], i
 httpApi.addRoutes({ path: eventDropoutsPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventGiftsPath, methods: [HttpMethod.GET, HttpMethod.PUT], integration });
 httpApi.addRoutes({ path: eventChatPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
-httpApi.addRoutes({ path: championshipPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
-httpApi.addRoutes({ path: championshipRoomsPath, methods: [HttpMethod.POST], integration });
-httpApi.addRoutes({ path: championshipRoomPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionsPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionSearchPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: connectionDiscoverPath, methods: [HttpMethod.POST], integration });

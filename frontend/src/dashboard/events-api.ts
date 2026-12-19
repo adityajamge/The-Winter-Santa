@@ -5,7 +5,6 @@ import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 import { messagesPath, type DirectConversation, type DirectInvite, type DirectMessage, type DirectThread, type InviteAction, type SendDirectMessage } from '../../../backend/src/direct-messages-contract';
 import { connectionDiscoverPath, connectionSearchPath, connectionsPath, type Connection, type ConnectionUpdate } from '../../../backend/src/connections-contract';
-import type { ChampionshipEvent, ChampionshipRoomView, ChampionshipView } from '../../../backend/src/championship-contract';
 
 export class EventsApiError extends Error {
   constructor(readonly status: number, message: string, readonly confirmation?: DropoutGiftConfirmation) {
@@ -42,51 +41,6 @@ function withArtwork(event: SavedExchange): Exchange {
   const index = Number.parseInt(event.id[0], 16) % eventArtwork.length;
   const registrationState = event.status === 'scheduled' ? event.registrationState ?? 'open' : 'closed';
   return { ...event, registrationState, image: eventArtwork[index] ?? eventArtwork[0] };
-}
-
-const championshipUrl = (eventId: string) => `${eventsPath}/${encodeURIComponent(eventId)}/championship`;
-export async function loadChampionship(eventId: string, signal?: AbortSignal) {
-  return (await requestEvents<{ championship: ChampionshipView | null }>(championshipUrl(eventId), { signal })).championship;
-}
-export async function updateChampionship(eventId: string, body: object) {
-  return (await requestEvents<{ championship: ChampionshipView }>(championshipUrl(eventId), { method: 'POST', body: JSON.stringify(body) })).championship;
-}
-export async function createChampionshipRoom(eventId: string, body: object) {
-  return (await requestEvents<{ room: ChampionshipRoomView }>(`${championshipUrl(eventId)}/rooms`, { method: 'POST', body: JSON.stringify(body) })).room;
-}
-export async function loadChampionshipRoom(eventId: string, roomId: string, signal?: AbortSignal) {
-  return (await requestEvents<{ room: ChampionshipRoomView }>(`${championshipUrl(eventId)}/rooms/${encodeURIComponent(roomId)}`, { signal })).room;
-}
-export async function updateChampionshipRoom(eventId: string, roomId: string, body: object) {
-  return (await requestEvents<{ room: ChampionshipRoomView }>(`${championshipUrl(eventId)}/rooms/${encodeURIComponent(roomId)}`, { method: 'POST', body: JSON.stringify(body) })).room;
-}
-
-export async function subscribeLocalChampionship(eventId: string, signal: AbortSignal, onEvent: (event: ChampionshipEvent) => void) {
-  const endpoint = Amplify.getConfig().API?.REST?.[eventsApiName]?.endpoint;
-  if (!endpoint) return;
-  const url = new URL('/_winter_local/championship-events', endpoint);
-  if (url.origin !== window.location.origin || url.hostname !== '127.0.0.1') return;
-  url.searchParams.set('eventId', eventId);
-  const token = (await fetchAuthSession()).tokens?.accessToken;
-  if (!token) return;
-  const response = await fetch(url, { signal, headers: { authorization: `Bearer ${token}` } });
-  if (!response.ok || !response.body) throw new Error('Live connection unavailable.');
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = '';
-  try {
-    while (!signal.aborted) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += value;
-      let end = buffer.indexOf('\n\n');
-      while (end >= 0) {
-        const line = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        if (line.startsWith('data: ')) onEvent(JSON.parse(line.slice(6)) as ChampionshipEvent);
-        end = buffer.indexOf('\n\n');
-      }
-    }
-  } finally { await reader.cancel().catch(() => undefined); }
 }
 
 export function requestGiftIdeas(input: GiftRequest): Promise<GiftResponse> {

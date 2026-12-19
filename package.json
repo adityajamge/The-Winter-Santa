@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "concurrently --kill-others --names frontend,backend \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
     "sync:aws": "node scripts/sync-aws.mjs",
-    "dev:aws": "npm run sync:aws && concurrently --kill-others --names frontend,backend \"npm run dev --workspace frontend -- --mode aws\" \"npm run dev --workspace backend\"",
+    "dev:aws": "npm run sync:aws && npm run dev",
     "build": "npm run check:aws && npm run build --workspaces",
     "check:aws": "tsc --project amplify/tsconfig.json",
     "start": "npm run start --workspace backend"

@@ -189,19 +189,11 @@ export function exchangeForDraw(record: ExchangeRecord, userId: string, draw: Dr
 }
 
 async function exchangeWithAssignmentInfo(record: ExchangeRecord, userId: string): Promise<SavedExchange | undefined> {
-  let exchange: SavedExchange | undefined = exchangeForUser(record, userId);
-  if (record.exchange.status === 'active' || record.exchange.status === 'completed') {
-    const draw = await readDrawRecord(record);
-    if (draw) exchange = exchangeForDraw(record, userId, draw);
-  }
-  if (!exchange) return;
-  const { Item } = await db.send(new GetCommand({ TableName: tableName(), Key: { id: `CHAMP#${memberEventId(record)}` }, ConsistentRead: true,
-    ProjectionExpression: '#status, revision, games', ExpressionAttributeNames: { '#status': 'status' } }));
-  if (Item && typeof Item.revision === 'number' && Item.status !== 'DRAFT') {
-    const upcoming = (Item.games as { scheduledAt?: string; completed: boolean }[] ?? []).filter(slot => !slot.completed && slot.scheduledAt).map(slot => slot.scheduledAt!).sort()[0];
-    exchange.championshipNotice = { status: Item.status, revision: Item.revision, ...(upcoming && { nextGame: upcoming }) };
-  }
-  return exchange;
+  const exchange = exchangeForUser(record, userId);
+  if (record.exchange.status !== 'active' && record.exchange.status !== 'completed') return exchange;
+  const draw = await readDrawRecord(record);
+  if (!draw) return exchange;
+  return exchangeForDraw(record, userId, draw);
 }
 
 export function registrationStateOf(record: ExchangeRecord): RegistrationState {
