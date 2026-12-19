@@ -80,7 +80,10 @@ export async function runDraw(ownerId: string, eventId: string): Promise<SavedEx
   if (!assignments) return { statusCode: 409, message: 'No valid Secret Santa matching exists. Remove or adjust exclusions and try again.' };
 
   const drawnAt = new Date().toISOString();
-  const draw: DrawRecord = { id: drawKey(event), eventKey: event.id, drawnAt, version: 1, assignments };
+  const draw: DrawRecord = {
+    id: drawKey(event), eventKey: event.id, drawnAt, version: 1, trackingRevision: 0,
+    assignments: assignments.map((assignment) => ({ ...assignment, giftTracking: { status: 'PENDING', revision: 0 } })),
+  };
   if (Buffer.byteLength(JSON.stringify(draw)) > 350_000) return { statusCode: 409, message: 'This event is too large for a single atomic draw.' };
   const TableName = tableName();
   const revision = drawRevisionCondition(event);
@@ -97,7 +100,7 @@ export async function runDraw(ownerId: string, eventId: string): Promise<SavedEx
     } },
   ])) return { statusCode: 409, message: 'The draw or event changed while the request was running. Refresh Event Details.' };
 
-  return { ...exchangeForUser({ ...event, exchange: { ...event.exchange, status: 'active', registrationState: 'closed' } }, ownerId), assignmentVersion: 1 };
+  return { ...exchangeForUser({ ...event, exchange: { ...event.exchange, status: 'active', registrationState: 'closed' } }, ownerId), assignmentVersion: 1, giftRevision: 0 };
 }
 
 export async function getRecipient(userId: string, eventId: string): Promise<RecipientDetails | Failure> {

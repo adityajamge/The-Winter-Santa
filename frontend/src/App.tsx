@@ -2,7 +2,7 @@ import { Button, ButtonLink } from './components/Button';
 import { Snowfall } from './components/Snowfall';
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
-import type { CreateExchangeRequest, RecipientDetails } from '../../backend/src/exchanges-contract';
+import type { CreateExchangeRequest, GiftNotice, RecipientDetails } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
 import { CreateEvent, EventDetails, Messages, Notifications, Panel } from './dashboard/Panels';
 import { ConciergePage, type RecipientGiftContext } from './dashboard/Concierge';
@@ -10,6 +10,7 @@ import { Invite } from './dashboard/Invite';
 import { EventStatusBadge, LifecycleActions } from './dashboard/Lifecycle';
 import { Participants } from './dashboard/Participants';
 import { DrawControls, ExclusionManager, RecipientReveal } from './dashboard/SecretSanta';
+import { GiftTracking } from './dashboard/GiftTracking';
 import { WishlistPage } from './dashboard/Wishlist';
 import { MyEventsPage } from './dashboard/MyEvents';
 import { AccountMenu } from './dashboard/AccountMenu';
@@ -44,6 +45,10 @@ function currentAppRoute(): AppRoute {
 
 function wishlistEventFromUrl() {
   return currentAppRoute() === wishlistRoute ? new URLSearchParams(window.location.search).get('event') ?? undefined : undefined;
+}
+
+function giftNoticeKey(eventId: string, notice: GiftNotice) {
+  return `${eventId}:${notice.kind}:${notice.direction}`;
 }
 
 const navigation = [
@@ -96,6 +101,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const [unread, setUnread] = useState(initialMessages.length);
   const [notificationUnread, setNotificationUnread] = useState(true);
   const [seenRecipientChanges, setSeenRecipientChanges] = useState<Record<string, number>>({});
+  const [seenGiftNotices, setSeenGiftNotices] = useState<Record<string, number>>({});
   const [panel, setPanel] = useState<PanelState>();
   const [giftContext, setGiftContext] = useState<RecipientGiftContext>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -253,6 +259,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     if (view === 'notifications') {
       setNotificationUnread(false);
       setSeenRecipientChanges((current) => ({ ...current, ...Object.fromEntries(events.filter((event) => event.recipientChange).map((event) => [event.id, event.recipientChange!.version])) }));
+      setSeenGiftNotices((current) => ({ ...current, ...Object.fromEntries(events.flatMap((event) => (event.giftNotices ?? []).map((notice) => [giftNoticeKey(event.id, notice), notice.revision]))) }));
     }
     if (view === 'messages') setUnread(0);
     if (signedIn && eventsStatus !== 'loading' && (view === 'event' || view === 'invite')) refreshEvents();
@@ -312,8 +319,10 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const inviteableEvents = events.filter((event) => event.isOrganizer && event.status === 'scheduled' && event.registrationState === 'open');
   const scheduledEvents = events.filter((event) => event.status === 'scheduled');
   const changedAssignments = events.filter((event) => event.recipientChange);
+  const giftEvents = events.filter((event) => event.giftNotices?.length);
   const newAssignments = changedAssignments.filter((event) => event.recipientChange!.version > (seenRecipientChanges[event.id] ?? 0)).length;
-  const unreadNotifications = (notificationUnread ? scheduledEvents.length : 0) + newAssignments;
+  const newGiftNotices = giftEvents.reduce((count, event) => count + (event.giftNotices ?? []).filter((notice) => notice.revision > (seenGiftNotices[giftNoticeKey(event.id, notice)] ?? -1)).length, 0);
+  const unreadNotifications = (notificationUnread ? scheduledEvents.length : 0) + newAssignments + newGiftNotices;
   const panelTitle = panel?.view === 'event' ? selectedEvent?.name : panel && titles[panel.view];
   const fullName = [account.attributes?.given_name?.trim(), account.attributes?.family_name?.trim()].filter(Boolean).join(' ') || account.attributes?.name?.trim();
   const firstName = signedIn ? account.attributes?.given_name?.trim() || fullName?.split(/\s+/)[0] || 'Friend' : 'Aditya';
@@ -440,14 +449,17 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
               lifecycle={signedIn && <LifecycleActions event={selectedEvent} onUpdate={applyLifecycle} onRefresh={refreshEvents} />}
               draw={signedIn && (selectedEvent.status === 'scheduled' && selectedEvent.isOrganizer
                 ? <DrawControls event={selectedEvent} onManageExclusions={() => openPanel('exclusions', selectedEvent.id)} onDraw={applyLifecycle} onRefresh={refreshEvents} />
-                : (selectedEvent.status === 'active' || selectedEvent.status === 'completed') && <RecipientReveal event={selectedEvent} onGiftIdeas={(recipient) => openRecipientConcierge(recipient, selectedEvent.id)} />)}
+                : (selectedEvent.status === 'active' || selectedEvent.status === 'completed') && <>
+                  <RecipientReveal event={selectedEvent} onGiftIdeas={(recipient) => openRecipientConcierge(recipient, selectedEvent.id)} />
+                  <GiftTracking event={selectedEvent} onChange={refreshEvents} />
+                </>)}
               onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined}
               onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined}
             />
           )}
           {panel.view === 'exclusions' && selectedEvent && <ExclusionManager event={selectedEvent} onBack={() => openPanel('event', selectedEvent.id)} onChange={(count) => { setEvents((current) => current.map((item) => item.id === selectedEvent.id ? { ...item, exclusions: count } : item)); refreshEvents(); }} />}
           {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
-          {panel.view === 'notifications' && <Notifications events={scheduledEvents} changes={changedAssignments} onViewEvent={(id) => openPanel('event', id)} />}
+          {panel.view === 'notifications' && <Notifications events={scheduledEvents} changes={changedAssignments} giftEvents={giftEvents} onViewEvent={(id) => openPanel('event', id)} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
         </Panel>
       )}

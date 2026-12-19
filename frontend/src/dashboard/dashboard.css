@@ -479,6 +479,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .event-facts > div { display: grid; gap: 5px; padding: 12px 8px; border-radius: 11px; background: #edf2fb; text-align: center; }
 .event-facts dt { color: #445978; font-size: 12px; }
 .event-facts dd { font: 700 17px var(--font-family); }
+.gift-tracking-card { display: grid; gap: 8px; padding: 12px; min-width: 0; border: 1px solid #dbe4f3; border-radius: 12px; background: #fbfcff; }
+.gift-tracking-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
+.gift-status-pending { background: #edf2fb; color: #445978; }
+.gift-status-purchased { background: #fff1cc; color: #76510e; }
+.gift-status-shipped { background: #dbeafa; color: #2f5b87; }
+.gift-status-received { background: #e3eee0; color: #2f582d; }
+.gift-tracking-progress { width: 100%; height: 10px; accent-color: var(--berry); }
+.gift-tracking-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.gift-tracking-steps .gift-step-complete { color: #2f582d; font-weight: 650; }
+.gift-tracking-complete { display: flex; align-items: center; gap: 5px; }
+.event-facts.gift-aggregate-grid { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.gift-history-list li { padding: 8px 0; overflow-wrap: anywhere; }
 .reveal-card { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 12px; color: #fff1e5; background: linear-gradient(135deg, #962b3c, #621226); animation: unwrap .32s ease-out; }
 .reveal-card small, .reveal-card strong { display: block; }
 .reveal-card strong { font: 700 22px var(--font-family); }

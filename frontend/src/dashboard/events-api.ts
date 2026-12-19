@@ -1,11 +1,11 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type DropoutAction, type DropoutRequest, type ExclusionRule, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 
 export class EventsApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly confirmation?: DropoutGiftConfirmation) {
     super(message);
   }
 }
@@ -28,8 +28,8 @@ async function requestEvents<T>(path: string, options: RequestInit, requiresAuth
     throw new EventsApiError(response.status, 'Sign in again to access your events.');
   }
   if (!response.ok) {
-    const result: { message?: string } | null = await response.json().catch(() => null);
-    throw new EventsApiError(response.status, result?.message || 'Your events are temporarily unavailable. Try again shortly.');
+    const result: { message?: string; confirmation?: DropoutGiftConfirmation } | null = await response.json().catch(() => null);
+    throw new EventsApiError(response.status, result?.message || 'Your events are temporarily unavailable. Try again shortly.', result?.confirmation);
   }
 
   return response.json() as Promise<T>;
@@ -85,6 +85,16 @@ export async function runSecretSantaDraw(id: string): Promise<Exchange> {
 export async function loadRecipient(id: string, signal: AbortSignal): Promise<RecipientDetails> {
   const { recipient } = await requestEvents<{ recipient: RecipientDetails }>(`${eventsPath}/${encodeURIComponent(id)}/recipient`, { signal });
   return recipient;
+}
+
+export async function loadGiftProgress(id: string, signal: AbortSignal): Promise<GiftProgress> {
+  const { progress } = await requestEvents<{ progress: GiftProgress }>(`${eventsPath}/${encodeURIComponent(id)}/gifts`, { signal });
+  return progress;
+}
+
+export async function updateGiftStatus(id: string, input: GiftStatusUpdate): Promise<GiftProgress> {
+  const { progress } = await requestEvents<{ progress: GiftProgress }>(`${eventsPath}/${encodeURIComponent(id)}/gifts`, { method: 'PUT', body: JSON.stringify(input) });
+  return progress;
 }
 
 export async function requestWithdrawal(id: string): Promise<DropoutRequest> {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import { eventsOwnerIndex, membersByEventIndex, type AssignmentChangeNotice, type CreateExchangeRequest, type DropoutRequest, type ExclusionRule, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
+import { eventsOwnerIndex, membersByEventIndex, type AssignmentChangeNotice, type CreateExchangeRequest, type DropoutRequest, type ExclusionRule, type ExchangeDetails, type GiftNotice, type GiftState, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
 import type { Assignment } from './matching.ts';
 
 export type ExchangeRecord = {
@@ -25,8 +25,10 @@ export type MembershipRecord = {
   departedAt?: string;
 };
 
-export type DrawAssignment = Assignment & { recipientChange?: AssignmentChangeNotice };
-export type DrawRecord = { id: string; eventKey: string; drawnAt: string; version?: number; assignments: DrawAssignment[] };
+export type GiftTrackingRecord = GiftState & { noticeRevision?: number };
+export type DrawAssignment = Assignment & { recipientChange?: AssignmentChangeNotice; giftTracking?: GiftTrackingRecord; giftWarnings?: GiftNotice[] };
+export type DrawRecord = { id: string; eventKey: string; drawnAt: string; version?: number; trackingRevision?: number; giftHistoryVersions?: number[]; assignments: DrawAssignment[] };
+export type GiftHistoryRecord = { id: string; eventKey: string; assignmentVersion: number; archivedAt: string; gifts: (Assignment & { tracking: GiftTrackingRecord })[] };
 
 export type Transaction = NonNullable<TransactWriteCommandInput['TransactItems']>;
 export const maxTransactionAttempts = 4;
@@ -53,6 +55,25 @@ export function memberEventId(record: Pick<ExchangeRecord, 'id'>): string {
 
 export function drawKey(record: Pick<ExchangeRecord, 'id'>): string {
   return `DRAW#${memberEventId(record)}`;
+}
+
+export function giftHistoryKey(record: Pick<ExchangeRecord, 'id'>, version: number): string {
+  return `GIFT_HISTORY#${memberEventId(record)}#${version}`;
+}
+
+export function giftTrackingOf(assignment: DrawAssignment): GiftTrackingRecord {
+  return assignment.giftTracking ?? { status: 'PENDING', revision: 0 };
+}
+
+export function trackingRevision(draw: DrawRecord): number {
+  return draw.trackingRevision ?? 0;
+}
+
+export function trackingRevisionCondition(draw: DrawRecord) {
+  return {
+    expression: draw.trackingRevision === undefined ? 'attribute_not_exists(trackingRevision)' : 'trackingRevision = :trackingRevision',
+    values: draw.trackingRevision === undefined ? {} : { ':trackingRevision': draw.trackingRevision },
+  };
 }
 
 export function assignmentVersion(draw: DrawRecord): number {
@@ -150,14 +171,29 @@ export function exchangeForUser(record: ExchangeRecord, userId: string): SavedEx
   return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, registrationState: registrationStateOf(record), exclusions: record.mutualExclusions?.length ?? 0, isOrganizer };
 }
 
+export function exchangeForDraw(record: ExchangeRecord, userId: string, draw: DrawRecord): SavedExchange | undefined {
+  const outgoing = draw.assignments.find(({ santaId }) => santaId === userId);
+  const incoming = draw.assignments.find(({ recipientId }) => recipientId === userId);
+  if (!outgoing || !incoming) return;
+  const giftNotices: GiftNotice[] = [...(outgoing.giftWarnings ?? [])];
+  const sent = giftTrackingOf(outgoing);
+  const received = giftTrackingOf(incoming);
+  if (sent.status === 'RECEIVED' && sent.updatedAt && sent.noticeRevision !== undefined) {
+    giftNotices.push({ kind: 'status', direction: 'outgoing', status: sent.status, revision: sent.noticeRevision, occurredAt: sent.updatedAt });
+  }
+  if ((received.status === 'PURCHASED' || received.status === 'SHIPPED') && received.updatedAt && received.noticeRevision !== undefined) {
+    giftNotices.push({ kind: 'status', direction: 'incoming', status: received.status, revision: received.noticeRevision, occurredAt: received.updatedAt });
+  }
+  return { ...exchangeForUser(record, userId), assignmentVersion: assignmentVersion(draw), giftRevision: trackingRevision(draw),
+    ...(outgoing.recipientChange && { recipientChange: outgoing.recipientChange }), ...(giftNotices.length && { giftNotices }) };
+}
+
 async function exchangeWithAssignmentInfo(record: ExchangeRecord, userId: string): Promise<SavedExchange | undefined> {
   const exchange = exchangeForUser(record, userId);
   if (record.exchange.status !== 'active' && record.exchange.status !== 'completed') return exchange;
   const draw = await readDrawRecord(record);
   if (!draw) return exchange;
-  const ownAssignment = draw.assignments.find(({ santaId }) => santaId === userId);
-  if (!ownAssignment) return;
-  return { ...exchange, assignmentVersion: assignmentVersion(draw), ...(ownAssignment.recipientChange && { recipientChange: ownAssignment.recipientChange }) };
+  return exchangeForDraw(record, userId, draw);
 }
 
 export function registrationStateOf(record: ExchangeRecord): RegistrationState {

@@ -9,6 +9,7 @@ export const eventDrawPath = `${eventDetailsPath}/draw`;
 export const eventRecipientPath = `${eventDetailsPath}/recipient`;
 export const eventDropoutRequestPath = `${eventDetailsPath}/dropout-request`;
 export const eventDropoutsPath = `${eventDetailsPath}/dropouts`;
+export const eventGiftsPath = `${eventDetailsPath}/gifts`;
 export const eventInvitationPath = `${eventDetailsPath}/invitation`;
 export const eventParticipantsPath = `${eventDetailsPath}/participants`;
 export const eventParticipantPath = `${eventParticipantsPath}/{participantId}`;
@@ -41,7 +42,7 @@ export type ExchangeDetails = ExchangeInput & {
 
 export type AssignmentChangeNotice = { version: number; changedAt: string };
 export type DropoutRequest = { id: string; requestedAt: string };
-export type SavedExchange = ExchangeDetails & { isOrganizer: boolean; assignmentVersion?: number; recipientChange?: AssignmentChangeNotice };
+export type SavedExchange = ExchangeDetails & { isOrganizer: boolean; assignmentVersion?: number; recipientChange?: AssignmentChangeNotice; giftRevision?: number; giftNotices?: GiftNotice[] };
 
 export type Participant = {
   id: string;
@@ -99,7 +100,29 @@ export type DropoutAction = {
   assignmentVersion: number;
   action: 'approve' | 'remove';
   requestId?: string;
+  confirmGiftImpact?: { trackingRevision: number };
 };
+
+export type DropoutGiftConfirmation = { trackingRevision: number; affectedGifts: number };
+
+export const giftStatuses = ['PENDING', 'PURCHASED', 'SHIPPED', 'RECEIVED'] as const;
+export type GiftStatus = typeof giftStatuses[number];
+export type GiftDirection = 'outgoing' | 'incoming';
+export type GiftState = { status: GiftStatus; revision: number; updatedAt?: string };
+export type GiftNotice = { kind: 'status' | 'warning'; direction: GiftDirection; status: GiftStatus; revision: number; occurredAt: string };
+export type GiftHistoryEntry = { direction: GiftDirection; status: GiftStatus; updatedAt?: string; archivedAt: string; assignmentVersion: number };
+export type GiftProgress = {
+  assignmentVersion: number;
+  trackingRevision: number;
+  canEdit: boolean;
+  outgoing: GiftState;
+  incoming: GiftState;
+  aggregate?: Record<GiftStatus, number> & { total: number };
+  history: GiftHistoryEntry[];
+  warnings: GiftNotice[];
+};
+
+export type GiftStatusUpdate = { direction: GiftDirection; status: Exclude<GiftStatus, 'PENDING'>; assignmentVersion: number; revision: number };
 
 export function hasWishlistContent({ items, preferences, interests, avoid }: WishlistDraft): boolean {
   return Boolean(items.length || preferences || interests || avoid);

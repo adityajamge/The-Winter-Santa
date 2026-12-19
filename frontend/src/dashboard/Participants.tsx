@@ -1,8 +1,8 @@
 import { Button } from '../components/Button';
 import { useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
-import type { Participant, ParticipantRoster } from '../../../backend/src/exchanges-contract';
-import { applyDropout, changeMembership, loadParticipants, requestWithdrawal } from './events-api';
+import type { DropoutAction, Participant, ParticipantRoster } from '../../../backend/src/exchanges-contract';
+import { applyDropout, changeMembership, EventsApiError, loadParticipants, requestWithdrawal } from './events-api';
 import type { Exchange } from './model';
 
 const joinedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -82,10 +82,25 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
     setActionError('');
     setFeedback('');
     try {
-      const updated = await applyDropout(event.id, { participantId: participant.id, membershipVersion: participant.version, assignmentVersion: roster.assignmentVersion,
-        action, ...(action === 'approve' && { requestId: participant.dropoutRequest?.id }) });
-      setFeedback('Participant withdrawn. Assignments have been rebalanced privately.');
-      onRebalanced(updated);
+      let input: DropoutAction = { participantId: participant.id, membershipVersion: participant.version, assignmentVersion: roster.assignmentVersion,
+        action, ...(action === 'approve' && { requestId: participant.dropoutRequest?.id }) };
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const updated = await applyDropout(event.id, input);
+          setFeedback('Participant withdrawn. Assignments have been rebalanced privately.');
+          onRebalanced(updated);
+          return;
+        } catch (failure) {
+          if (!(failure instanceof EventsApiError) || !failure.confirmation) throw failure;
+          const { affectedGifts, trackingRevision } = failure.confirmation;
+          if (!window.confirm(`${affectedGifts} purchased, shipped or received ${affectedGifts === 1 ? 'gift will' : 'gifts will'} be affected. Their progress will be archived and affected members privately warned. Confirm this dropout and gift reset?`)) {
+            setFeedback('Dropout cancelled. Gift progress is unchanged.');
+            return;
+          }
+          input = { ...input, confirmGiftImpact: { trackingRevision } };
+        }
+      }
+      setActionError('Gift progress changed during confirmation. Refresh and try again.');
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : 'Could not rebalance assignments.');
       onChange();

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
-import { formatBudget, formatDrawDate, type ChatMessage, type Exchange } from './model';
+import { formatBudget, formatDrawDate, giftNoticeText, type ChatMessage, type Exchange } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -149,11 +149,13 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
   );
 }
 
-export function Notifications({ events, changes, onViewEvent }: { events: Exchange[]; changes: Exchange[]; onViewEvent: (id: string) => void }) {
-  if (!events.length && !changes.length) return <p className="field-hint">You have no notifications.</p>;
+export function Notifications({ events, changes, giftEvents, onViewEvent }: { events: Exchange[]; changes: Exchange[]; giftEvents: Exchange[]; onViewEvent: (id: string) => void }) {
+  if (!events.length && !changes.length && !giftEvents.length) return <p className="field-hint">You have no notifications.</p>;
   return <div className="panel-stack">{changes.map((event) => (
     <div className="list-note" key={`assignment:${event.id}`}><Gift size={22} /><div><strong>{event.name}</strong><p>Your Secret Santa assignment changed.</p></div><Button className="text-button" onClick={() => onViewEvent(event.id)}>View Event</Button></div>
-  ))}{events.map((event) => (
+  ))}{giftEvents.flatMap((event) => (event.giftNotices ?? []).map((notice) => (
+    <div className="list-note" key={`${event.id}:${notice.kind}:${notice.direction}`}><Gift size={22} /><div><strong>{event.name}</strong><p>{giftNoticeText(notice)}</p></div><Button className="text-button" onClick={() => onViewEvent(event.id)}>View Event</Button></div>
+  )))}{events.map((event) => (
     <div className="list-note" key={event.id}><CalendarDays size={22} /><div><strong>{event.name}</strong><p>Draw date {formatDrawDate(event.drawDate)}</p></div></div>
   ))}</div>;
 }

@@ -1,4 +1,4 @@
-import type { SavedExchange } from '../../../backend/src/exchanges-contract';
+import type { GiftNotice, GiftStatus, SavedExchange } from '../../../backend/src/exchanges-contract';
 import gifts from '../assets/event-gifts.jpg';
 import cabin from '../assets/event-cabin.jpg';
 import snowman from '../assets/event-snowman.jpg';
@@ -37,3 +37,13 @@ const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
 
 export const formatBudget = (amount: number) => currency.format(amount);
 export const formatDrawDate = (date: string) => shortDate.format(new Date(`${date}T12:00:00`));
+
+export function formatGiftStatus(status: GiftStatus): string {
+  return status[0] + status.slice(1).toLowerCase();
+}
+
+export function giftNoticeText(notice: GiftNotice): string {
+  if (notice.kind === 'warning') return `A previous ${notice.direction} gift was ${notice.status.toLowerCase()} when assignments changed.`;
+  if (notice.direction === 'outgoing') return 'Your recipient confirmed receipt of your gift.';
+  return `Your incoming gift was ${notice.status.toLowerCase()}.`;
+}

@@ -4,7 +4,7 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
@@ -15,6 +15,7 @@ import { giftConciergePath } from './concierge-contract.ts';
 import { generateGiftIdeas, parseGiftRequest } from './concierge.ts';
 import { changeExclusion, getRecipient, listExclusions, parseExclusion, runDraw } from './draw.ts';
 import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts';
+import { changeGiftStatus, getGiftProgress, parseGiftStatusUpdate } from './gifts.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -44,6 +45,7 @@ const privateRoutes = new Set([
   `GET ${eventExclusionsPath}`, `POST ${eventExclusionsPath}`, `DELETE ${eventExclusionsPath}`,
   `POST ${eventDrawPath}`, `GET ${eventRecipientPath}`,
   `POST ${eventDropoutRequestPath}`, `POST ${eventDropoutsPath}`,
+  `GET ${eventGiftsPath}`, `PUT ${eventGiftsPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -131,6 +133,17 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { request: result });
     }
 
+    if (routeKey === `GET ${eventGiftsPath}`) {
+      const result = await getGiftProgress(userId, eventId);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { progress: result });
+    }
+    if (routeKey === `PUT ${eventGiftsPath}`) {
+      const input = parseGiftStatusUpdate(parseBody(event));
+      if (!input) return json(400, { message: 'Provide a valid gift status and current assignment and gift revisions.' });
+      const result = await changeGiftStatus(userId, eventId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { progress: result });
+    }
+
     if (routeKey === `GET ${eventWishlistPath}`) {
       const wishlist = await getWishlist(userId, eventId);
       return 'statusCode' in wishlist ? json(wishlist.statusCode, { message: wishlist.message }) : json(200, { wishlist });
@@ -171,7 +184,7 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       const input = parseDropoutAction(parseBody(event));
       if (!input) return json(400, { message: 'Choose a participant, action and current assignment version.' });
       const result = await applyDropout(userId, eventId, input);
-      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { event: result });
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message, ...(result.confirmation && { confirmation: result.confirmation }) }) : json(200, { event: result });
     }
     if (routeKey === `GET ${eventExclusionsPath}`) {
       const result = await listExclusions(userId, eventId);
