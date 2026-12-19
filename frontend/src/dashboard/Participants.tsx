@@ -58,7 +58,7 @@ function ParticipantActions({ participant, busy, updating, connectionStatus, onC
       setOpen(isOpen);
       if (isOpen) placeMenu();
     }}>
-      {connectionStatus === 'none' ? <Button className="event-roster-menu-item event-roster-connect" disabled={busy} onClick={() => choose(onConnect)}><UserRoundPlus size={18} aria-hidden="true" /> Connect</Button>
+      {connectionStatus === 'none' || connectionStatus === 'ignored' ? <Button className="event-roster-menu-item event-roster-connect" disabled={busy} onClick={() => choose(onConnect)}><UserRoundPlus size={18} aria-hidden="true" /> Connect</Button>
         : <><p className="event-roster-connection-state"><UserRoundCheck size={17} aria-hidden="true" />{connectionStatus === 'connected' ? 'Connected' : connectionStatus === 'outgoing' ? 'Request sent' : connectionStatus === 'incoming' ? 'Request received' : 'Blocked'}</p><ButtonLink className="event-roster-menu-item event-roster-connect" href="/app/connections" onClick={close}><ArrowRight size={17} aria-hidden="true" /> View connections</ButtonLink></>}
       {onRemove && <Button className="event-roster-menu-item" disabled={busy || !participant.version} onClick={() => choose(onRemove)}><UserRoundMinus size={18} aria-hidden="true" /> Remove participant</Button>}
       {onRebalance && <>

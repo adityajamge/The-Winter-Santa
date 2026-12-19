@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { CreateTableCommand, DeleteTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
-import { connectionsPath, connectionSearchPath } from '../src/connections-contract.ts';
+import { connectionDiscoverPath, connectionsPath, connectionSearchPath } from '../src/connections-contract.ts';
 import { eventsOwnerIndex, membersByEventIndex } from '../src/exchanges-contract.ts';
 
 const endpoint = new URL(process.argv[2] ?? 'http://127.0.0.1:8189');
@@ -11,11 +11,12 @@ const nonce = randomUUID().replaceAll('-', '');
 const TableName = `ConnectionTest${nonce}`;
 Object.assign(process.env, { AWS_REGION: 'us-east-1', AWS_ACCESS_KEY_ID: nonce, AWS_SECRET_ACCESS_KEY: nonce, AWS_ENDPOINT_URL_DYNAMODB: endpoint.href, AWS_IGNORE_CONFIGURED_ENDPOINT_URLS: 'false', EVENTS_TABLE_NAME: TableName, USER_POOL_ID: 'isolated-test' });
 delete process.env.AWS_SESSION_TOKEN;
-const fixture = ['alice', 'bob', 'carol'].map((id) => ({ Enabled: true, UserStatus: 'CONFIRMED', Attributes: [{ Name: 'sub', Value: id }, { Name: 'email', Value: `${id}@example.test` }, { Name: 'given_name', Value: id[0].toUpperCase() + id.slice(1) }] }));
+const fixture = ['alice', 'bob', 'carol'].map((id) => ({ Enabled: true, UserStatus: 'CONFIRMED', Attributes: [{ Name: 'sub', Value: id }, { Name: 'email', Value: `${id}@example.test` }, { Name: 'given_name', Value: id[0].toUpperCase() + id.slice(1) }, ...(id === 'carol' ? [{ Name: 'preferred_username', Value: 'carol.winter' }] : [])] }));
 const originalCognitoSend = CognitoIdentityProviderClient.prototype.send;
 CognitoIdentityProviderClient.prototype.send = async function (command) {
-  const [field, value] = command.input.Filter.split(' = ');
-  return { Users: fixture.filter((user) => user.Attributes.some((attribute) => attribute.Name === field && attribute.Value === JSON.parse(value))) };
+  const prefix = command.input.Filter.includes(' ^= ');
+  const [field, value] = command.input.Filter.split(prefix ? ' ^= ' : ' = ');
+  return { Users: fixture.filter((user) => user.Attributes.some((attribute) => attribute.Name === field && (prefix ? attribute.Value.toLowerCase().startsWith(JSON.parse(value).toLowerCase()) : attribute.Value === JSON.parse(value)))) };
 };
 const { handler } = await import('../src/lambda.ts');
 const client = new DynamoDBClient({ endpoint: endpoint.href, region: 'us-east-1', credentials: { accessKeyId: nonce, secretAccessKey: nonce } });
@@ -26,6 +27,7 @@ async function api(method, path, user, body) {
 }
 const list = (user) => api('GET', connectionsPath, user);
 const search = (user, email) => api('POST', connectionSearchPath, user, { email });
+const discover = (user, query) => api('POST', connectionDiscoverPath, user, { query });
 const act = (user, targetId, action, revision) => api('POST', connectionsPath, user, { targetId, action, revision });
 const connection = (result) => { assert.equal(result.status, 200, JSON.stringify(result.body)); return result.body.connection; };
 const status = async (user, other) => (await list(user)).body.connections.find(({ id }) => id === other)?.status;
@@ -40,6 +42,9 @@ try {
   assert.equal((await search('alice', 'alice@example.test')).body.connection, null);
   assert.equal((await search('alice', 'not an email')).status, 400);
   assert.deepEqual(connection(await search('alice', 'bob@example.test')), { id: 'bob', name: 'Bob', status: 'none' });
+  assert.deepEqual((await discover('bob', 'Al')).body.connections.map(({ id }) => id), ['alice']);
+  assert.equal((await discover('alice', '@carol')).body.connections[0].handle, 'carol.winter');
+  assert.equal((await discover('alice', 'c')).status, 400);
   assert.equal((await act('alice', 'alice', 'request')).status, 400);
   assert.equal((await act('alice', 'missing', 'request')).status, 404);
 
@@ -50,9 +55,11 @@ try {
   assert.equal(connection(await act('bob', 'alice', 'request')).status, 'incoming');
   assert.equal((await act('alice', 'bob', 'accept', requested.revision)).status, 409);
   assert.deepEqual((await list('carol')).body.connections, []);
-  assert.equal(connection(await act('bob', 'alice', 'reject', requested.revision)).status, 'none');
+  const ignored = connection(await act('bob', 'alice', 'reject', requested.revision));
+  assert.equal(ignored.status, 'ignored');
   assert.equal(await status('alice', 'bob'), undefined);
-  assert.equal(await status('bob', 'alice'), undefined);
+  assert.equal(await status('bob', 'alice'), 'ignored');
+  assert.equal(connection(await act('bob', 'alice', 'dismiss', ignored.revision)).status, 'none');
 
   const again = connection(await act('alice', 'bob', 'request'));
   assert.notEqual(again.revision, requested.revision);
@@ -64,6 +71,7 @@ try {
   assert.equal(blocked.status, 'blocked');
   assert.equal(await status('alice', 'bob'), undefined);
   assert.equal((await search('alice', 'bob@example.test')).body.connection, null);
+  assert.deepEqual((await discover('alice', 'Bob')).body.connections, []);
   assert.equal((await act('alice', 'bob', 'request')).status, 404);
   assert.equal((await act('bob', 'alice', 'request')).status, 409);
   const blockBack = connection(await act('alice', 'bob', 'block'));

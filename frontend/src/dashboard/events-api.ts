@@ -3,7 +3,7 @@ import { fetchAuthSession } from 'aws-amplify/auth';
 import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type ChatChannel, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type EventChat, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type SendChatMessage, type SentChatMessage, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
-import { connectionSearchPath, connectionsPath, type Connection, type ConnectionUpdate } from '../../../backend/src/connections-contract';
+import { connectionDiscoverPath, connectionSearchPath, connectionsPath, type Connection, type ConnectionUpdate } from '../../../backend/src/connections-contract';
 
 export class EventsApiError extends Error {
   constructor(readonly status: number, message: string, readonly confirmation?: DropoutGiftConfirmation) {
@@ -116,6 +116,11 @@ export async function loadConnections(signal: AbortSignal): Promise<Connection[]
 export async function searchConnection(email: string): Promise<Connection | null> {
   const { connection } = await requestEvents<{ connection: Connection | null }>(connectionSearchPath, { method: 'POST', body: JSON.stringify({ email }) });
   return connection;
+}
+
+export async function discoverPeople(query: string): Promise<Connection[]> {
+  const { connections } = await requestEvents<{ connections: Connection[] }>(connectionDiscoverPath, { method: 'POST', body: JSON.stringify({ query }) });
+  return connections;
 }
 
 export async function changeConnection(input: ConnectionUpdate): Promise<Connection> {

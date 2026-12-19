@@ -6,9 +6,9 @@ import { membersByEventIndex } from './exchanges-contract.ts';
 import { db, maxTransactionAttempts, tableName, writeTransaction, type Transaction } from './exchanges.ts';
 
 type Failure = { statusCode: 400 | 404 | 409; message: string };
-type Relationship = { state: 'none' | 'pending' | 'connected'; requesterId?: string; blockedBy: string[] };
-type ConnectionRecord = Relationship & { id: string; ownerId: string; peerId: string; peerName: string; revision: string; updatedAt: string; eventKey?: string; createdAt?: string };
-type User = { id: string; name: string };
+type Relationship = { state: 'none' | 'pending' | 'connected'; requesterId?: string; blockedBy: string[]; ignoredBy?: string };
+type ConnectionRecord = Relationship & { id: string; ownerId: string; peerId: string; peerName: string; peerHandle?: string; revision: string; updatedAt: string; eventKey?: string; createdAt?: string };
+type User = { id: string; name: string; handle?: string };
 
 const cognito = new CognitoIdentityProviderClient({});
 const unavailable: Failure = { statusCode: 404, message: 'This person is unavailable for connections.' };
@@ -35,15 +35,20 @@ export function parseConnectionEmail(value: unknown): string | undefined {
 
 function attribute(user: UserType, name: string) { return user.Attributes?.find((item) => item.Name === name)?.Value?.trim(); }
 
+function userProfile(user: UserType): User | undefined {
+  const id = attribute(user, 'sub');
+  if (!id || user.Enabled === false || user.UserStatus === 'UNCONFIRMED') return;
+  const name = [attribute(user, 'given_name'), attribute(user, 'family_name')].filter(Boolean).join(' ') || attribute(user, 'name') || 'Winter Santa member';
+  const handle = attribute(user, 'preferred_username');
+  return { id, name, ...(handle && { handle }) };
+}
+
 async function searchUser(field: 'sub' | 'email', value: string): Promise<User | undefined> {
   const pool = process.env.USER_POOL_ID;
   if (!pool) throw new Error('USER_POOL_ID is missing.');
   const { Users } = await cognito.send(new ListUsersCommand({ UserPoolId: pool, Filter: `${field} = ${JSON.stringify(value)}`, Limit: 5 }));
   const user = Users?.find((candidate) => candidate.Enabled !== false && candidate.UserStatus !== 'UNCONFIRMED' && attribute(candidate, field) === value);
-  const id = user && attribute(user, 'sub');
-  if (!user || !id) return;
-  const name = [attribute(user, 'given_name'), attribute(user, 'family_name')].filter(Boolean).join(' ') || attribute(user, 'name') || 'Winter Santa member';
-  return { id, name };
+  return user && userProfile(user);
 }
 
 async function readRecord(ownerId: string, peerId: string): Promise<ConnectionRecord | undefined> {
@@ -58,13 +63,14 @@ function visible(record: ConnectionRecord): Connection | undefined {
   else if (record.blockedBy.length) return;
   else if (record.state === 'connected') status = 'connected';
   else if (record.state === 'pending') status = record.requesterId === record.ownerId ? 'outgoing' : 'incoming';
+  else if (record.ignoredBy === record.ownerId) status = 'ignored';
   else status = 'none';
-  return { id: record.peerId, name: record.peerName, status, revision: record.revision, updatedAt: record.updatedAt };
+  return { id: record.peerId, name: record.peerName, ...(record.peerHandle && { handle: record.peerHandle }), status, revision: record.revision, updatedAt: record.updatedAt };
 }
 
 function makeRecord(owner: User, peer: User, relationship: Relationship, revision: string, updatedAt: string): ConnectionRecord {
   const record: ConnectionRecord = {
-    ...relationship, id: recordId(owner.id, peer.id), ownerId: owner.id, peerId: peer.id, peerName: peer.name, revision, updatedAt,
+    ...relationship, id: recordId(owner.id, peer.id), ownerId: owner.id, peerId: peer.id, peerName: peer.name, ...(peer.handle && { peerHandle: peer.handle }), revision, updatedAt,
   };
   const status = visible(record)?.status;
   // Empty or hidden relationships do not occupy a user's list index.
@@ -93,7 +99,43 @@ export async function findConnection(userId: string, email: string): Promise<Con
   const record = await readRecord(userId, target.id);
   if (!record) return { ...target, status: 'none' };
   const connection = visible(record);
-  return connection ? { ...connection, name: target.name } : null;
+  return connection ? { ...connection, name: target.name, ...(target.handle && { handle: target.handle }) } : null;
+}
+
+export function parseDiscoveryQuery(value: unknown): string | undefined {
+  if (typeof value !== 'string') return;
+  const query = value.trim();
+  if (parseConnectionEmail(query) || (query.length >= 2 && query.length <= 80 && !/[\u0000-\u001f]/.test(query))) return query;
+}
+
+export async function discoverConnections(userId: string, query: string): Promise<Connection[]> {
+  const email = parseConnectionEmail(query);
+  if (email) {
+    const result = await findConnection(userId, email);
+    return result ? [result] : [];
+  }
+  const pool = process.env.USER_POOL_ID;
+  if (!pool) throw new Error('USER_POOL_ID is missing.');
+  const term = query.replace(/^@/, '').trim();
+  if (term.length < 2) return [];
+  const tokens = term.split(/\s+/);
+  const searches = query.startsWith('@') ? [['preferred_username', term]] : [
+    ['given_name', tokens[0]], ['family_name', tokens.at(-1)!], ['name', term], ['preferred_username', term],
+  ];
+  const pages = await Promise.all(searches.map(([field, prefix]) => cognito.send(new ListUsersCommand({ UserPoolId: pool, Filter: `${field} ^= ${JSON.stringify(prefix)}`, Limit: 10 }))));
+  const candidates = new Map<string, User>();
+  const normalized = term.toLowerCase();
+  for (const page of pages) for (const account of page.Users ?? []) {
+    const profile = userProfile(account);
+    if (profile && profile.id !== userId && (profile.name.toLowerCase().includes(normalized) || profile.handle?.toLowerCase().startsWith(normalized))) candidates.set(profile.id, profile);
+  }
+  const matches = await Promise.all([...candidates.values()].slice(0, 20).map(async (target) => {
+    const record = await readRecord(userId, target.id);
+    if (!record) return { ...target, status: 'none' as const };
+    const connection = visible(record);
+    return connection ? { ...connection, name: target.name, ...(target.handle && { handle: target.handle }) } : undefined;
+  }));
+  return matches.filter((match): match is Connection => Boolean(match)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function transition(userId: string, update: ConnectionUpdate, relationship: Relationship): Relationship | Failure | undefined {
@@ -105,6 +147,7 @@ function transition(userId: string, update: ConnectionUpdate, relationship: Rela
   if (action === 'unblock') {
     return ownBlock ? { state: 'none', blockedBy: relationship.blockedBy.filter((id) => id !== userId) } : stale;
   }
+  if (action === 'dismiss') return relationship.state === 'none' && relationship.ignoredBy === userId && !relationship.blockedBy.length ? { state: 'none', blockedBy: [] } : stale;
   if (ownBlock) return { statusCode: 409, message: 'Unblock this person before connecting.' };
   if (relationship.blockedBy.length) return unavailable;
   if (action === 'request') {
@@ -115,7 +158,7 @@ function transition(userId: string, update: ConnectionUpdate, relationship: Rela
   if (relationship.state !== 'pending') return stale;
   if (action === 'cancel') return relationship.requesterId === userId ? { state: 'none', blockedBy: [] } : stale;
   if (relationship.requesterId === userId) return stale;
-  return action === 'accept' ? { state: 'connected', blockedBy: [] } : { state: 'none', blockedBy: [] };
+  return action === 'accept' ? { state: 'connected', blockedBy: [] } : { state: 'none', blockedBy: [], ignoredBy: userId };
 }
 
 export async function updateConnection(userId: string, update: ConnectionUpdate): Promise<Connection | Failure> {
@@ -139,8 +182,8 @@ export async function updateConnection(userId: string, update: ConnectionUpdate)
     } else {
       const other = await readRecord(update.targetId, userId);
       if (!other || other.revision !== current.revision) continue;
-      target ??= { id: current.peerId, name: current.peerName };
-      caller ??= { id: other.peerId, name: other.peerName };
+      target ??= { id: current.peerId, name: current.peerName, ...(current.peerHandle && { handle: current.peerHandle }) };
+      caller ??= { id: other.peerId, name: other.peerName, ...(other.peerHandle && { handle: other.peerHandle }) };
     }
     const revision = randomUUID();
     const updatedAt = new Date().toISOString();
