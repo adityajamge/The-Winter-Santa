@@ -3,6 +3,7 @@ import { fetchAuthSession } from 'aws-amplify/auth';
 import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type ChatChannel, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type EventChat, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type SendChatMessage, type SentChatMessage, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
+import { connectionSearchPath, connectionsPath, type Connection, type ConnectionUpdate } from '../../../backend/src/connections-contract';
 
 export class EventsApiError extends Error {
   constructor(readonly status: number, message: string, readonly confirmation?: DropoutGiftConfirmation) {
@@ -105,6 +106,21 @@ export async function loadEventChat(id: string, signal: AbortSignal, page?: { ch
 
 export function sendChatMessage(id: string, input: SendChatMessage): Promise<SentChatMessage> {
   return requestEvents(`${eventsPath}/${encodeURIComponent(id)}/chat`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function loadConnections(signal: AbortSignal): Promise<Connection[]> {
+  const { connections } = await requestEvents<{ connections: Connection[] }>(connectionsPath, { signal });
+  return connections;
+}
+
+export async function searchConnection(email: string): Promise<Connection | null> {
+  const { connection } = await requestEvents<{ connection: Connection | null }>(connectionSearchPath, { method: 'POST', body: JSON.stringify({ email }) });
+  return connection;
+}
+
+export async function changeConnection(input: ConnectionUpdate): Promise<Connection> {
+  const { connection } = await requestEvents<{ connection: Connection }>(connectionsPath, { method: 'POST', body: JSON.stringify(input) });
+  return connection;
 }
 
 export async function requestWithdrawal(id: string): Promise<DropoutRequest> {

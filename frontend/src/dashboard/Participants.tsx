@@ -1,14 +1,15 @@
-import { Button } from '../components/Button';
+import { Button, ButtonLink } from '../components/Button';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Clock3, Crown, EllipsisVertical, Info, Shuffle, UserRoundCheck, UserRoundMinus, Users } from 'lucide-react';
+import { ArrowRight, Check, Clock3, Crown, EllipsisVertical, Info, Shuffle, UserRoundCheck, UserRoundMinus, UserRoundPlus, Users } from 'lucide-react';
 import type { DropoutAction, Participant, ParticipantRoster } from '../../../backend/src/exchanges-contract';
-import { applyDropout, changeMembership, EventsApiError, loadParticipants, requestWithdrawal } from './events-api';
+import type { ConnectionStatus } from '../../../backend/src/connections-contract';
+import { applyDropout, changeConnection, changeMembership, EventsApiError, loadConnections, loadParticipants, requestWithdrawal } from './events-api';
 import type { Exchange } from './model';
 
 const joinedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-function ParticipantActions({ participant, busy, updating, onRemove, onRebalance, rebalanceDisabled, minimumReached }: {
-  participant: Participant; busy: boolean; updating: boolean; onRemove?: () => void; onRebalance?: () => void; rebalanceDisabled: boolean; minimumReached: boolean;
+function ParticipantActions({ participant, busy, updating, connectionStatus, onConnect, onRemove, onRebalance, rebalanceDisabled, minimumReached }: {
+  participant: Participant; busy: boolean; updating: boolean; connectionStatus: ConnectionStatus; onConnect: () => void; onRemove?: () => void; onRebalance?: () => void; rebalanceDisabled: boolean; minimumReached: boolean;
 }) {
   const menuId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -57,6 +58,8 @@ function ParticipantActions({ participant, busy, updating, onRemove, onRebalance
       setOpen(isOpen);
       if (isOpen) placeMenu();
     }}>
+      {connectionStatus === 'none' ? <Button className="event-roster-menu-item event-roster-connect" disabled={busy} onClick={() => choose(onConnect)}><UserRoundPlus size={18} aria-hidden="true" /> Connect</Button>
+        : <><p className="event-roster-connection-state"><UserRoundCheck size={17} aria-hidden="true" />{connectionStatus === 'connected' ? 'Connected' : connectionStatus === 'outgoing' ? 'Request sent' : connectionStatus === 'incoming' ? 'Request received' : 'Blocked'}</p><ButtonLink className="event-roster-menu-item event-roster-connect" href="/app/connections" onClick={close}><ArrowRight size={17} aria-hidden="true" /> View connections</ButtonLink></>}
       {onRemove && <Button className="event-roster-menu-item" disabled={busy || !participant.version} onClick={() => choose(onRemove)}><UserRoundMinus size={18} aria-hidden="true" /> Remove participant</Button>}
       {onRebalance && <>
         <Button className="event-roster-menu-item" disabled={busy || rebalanceDisabled || !participant.version} onClick={() => choose(onRebalance)}>{participant.dropoutRequest ? <UserRoundCheck size={18} aria-hidden="true" /> : <Shuffle size={18} aria-hidden="true" />}{participant.dropoutRequest ? 'Approve withdrawal' : 'Remove & rebalance'}</Button>
@@ -72,7 +75,8 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [busyAction, setBusyAction] = useState<{ participantId: string; action: 'remove' | 'leave' | 'approve' | 'request-dropout' | 'approve-dropout' | 'remove-dropout' }>();
+  const [busyAction, setBusyAction] = useState<{ participantId: string; action: 'connect' | 'remove' | 'leave' | 'approve' | 'request-dropout' | 'approve-dropout' | 'remove-dropout' }>();
+  const [connectionStatuses, setConnectionStatuses] = useState<Record<string, ConnectionStatus>>({});
   const busy = Boolean(busyAction);
   const [refresh, setRefresh] = useState(0);
 
@@ -89,6 +93,14 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
   }, [event.id, event.assignmentVersion, event.participants, event.registrationState, refresh]);
 
   useEffect(() => {
+    const request = new AbortController();
+    loadConnections(request.signal).then((connections) => {
+      if (!request.signal.aborted) setConnectionStatuses((current) => ({ ...Object.fromEntries(connections.map(({ id, status }) => [id, status])), ...current }));
+    }).catch(() => { /* Participant management remains available if the connection list cannot be loaded. */ });
+    return () => request.abort();
+  }, [event.id]);
+
+  useEffect(() => {
     if (event.status !== 'active' || busy) return;
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') setRefresh((current) => current + 1); }, 12_000);
     return () => window.clearInterval(timer);
@@ -97,6 +109,20 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
   function reload() {
     setLoading(true);
     setRefresh((current) => current + 1);
+  }
+
+  async function connect(participant: Participant) {
+    if (busy) return;
+    setBusyAction({ participantId: participant.id, action: 'connect' });
+    setActionError('');
+    setFeedback('');
+    try {
+      const result = await changeConnection({ targetId: participant.id, action: 'request' });
+      setConnectionStatuses((current) => ({ ...current, [participant.id]: result.status }));
+      setFeedback(result.status === 'connected' ? `You are already connected with ${participant.name}.` : result.status === 'incoming' ? `${participant.name} has sent you a request. Open Connections to review it.` : `Connection request sent to ${participant.name}.`);
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : 'Could not send the connection request.');
+    } finally { setBusyAction(undefined); }
   }
 
   async function manage(participant: Participant, action: 'remove' | 'leave' | 'approve') {
@@ -195,10 +221,11 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
                   {participant.dropoutRequest && <small>Withdrawal requested</small>}
                 </span>
                 <span className={`event-roster-readiness${participant.ready ? ' is-ready' : ''}`}>{participant.ready ? <Check size={16} /> : <Clock3 size={15} />}{participant.ready ? 'Ready' : 'Pending'}</span>
-                {event.isOrganizer && participant.role === 'participant' && (canManage || activeDraw) && <ParticipantActions
+                {!participant.isYou && <ParticipantActions
                   participant={participant} busy={busy} updating={busyAction?.participantId === participant.id}
-                  onRemove={canManage ? () => void manage(participant, 'remove') : undefined}
-                  onRebalance={activeDraw ? () => void rebalance(participant, participant.dropoutRequest ? 'approve' : 'remove') : undefined}
+                  connectionStatus={connectionStatuses[participant.id] ?? 'none'} onConnect={() => void connect(participant)}
+                  onRemove={event.isOrganizer && participant.role === 'participant' && canManage ? () => void manage(participant, 'remove') : undefined}
+                  onRebalance={event.isOrganizer && participant.role === 'participant' && activeDraw ? () => void rebalance(participant, participant.dropoutRequest ? 'approve' : 'remove') : undefined}
                   rebalanceDisabled={!canDropout} minimumReached={roster.count <= 3} />}
               </li>
             ))}

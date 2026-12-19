@@ -17,6 +17,8 @@ import { changeExclusion, getRecipient, listExclusions, parseExclusion, runDraw 
 import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts';
 import { changeGiftStatus, getGiftProgress, parseGiftStatusUpdate } from './gifts.ts';
 import { getEventChat, isChatChannel, isChatCursor, parseChatMessage, sendEventChat } from './chat.ts';
+import { connectionsPath, connectionSearchPath } from './connections-contract.ts';
+import { findConnection, listConnections, parseConnectionEmail, parseConnectionUpdate, updateConnection } from './connections.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -48,6 +50,7 @@ const privateRoutes = new Set([
   `POST ${eventDropoutRequestPath}`, `POST ${eventDropoutsPath}`,
   `GET ${eventGiftsPath}`, `PUT ${eventGiftsPath}`,
   `GET ${eventChatPath}`, `POST ${eventChatPath}`,
+  `GET ${connectionsPath}`, `POST ${connectionsPath}`, `POST ${connectionSearchPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -100,6 +103,18 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     }
 
     if (routeKey === `GET ${eventsPath}`) return json(200, { events: await listExchanges(userId) });
+    if (routeKey === `GET ${connectionsPath}`) return json(200, { connections: await listConnections(userId) });
+    if (routeKey === `POST ${connectionSearchPath}`) {
+      const email = event.body && event.body.length <= 2048 ? parseConnectionEmail(parseBody(event)?.email) : undefined;
+      if (!email) return json(400, { message: 'Enter a valid email address.' });
+      return json(200, { connection: await findConnection(userId, email) });
+    }
+    if (routeKey === `POST ${connectionsPath}`) {
+      const input = event.body && event.body.length <= 2048 ? parseConnectionUpdate(parseBody(event)) : undefined;
+      if (!input) return json(400, { message: 'Choose a valid connection and action.' });
+      const result = await updateConnection(userId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { connection: result });
+    }
     if (routeKey === `POST ${eventsPath}`) {
       const input = parseExchange(parseBody(event));
       if (!input) return json(400, { message: 'Enter an event name, a whole-rupee budget, and a valid draw date.' });

@@ -73,10 +73,13 @@
 .event-roster-menu-trigger:not(:disabled):hover, .event-roster-menu-trigger[aria-expanded='true'] { background: #e0e6f2; color: var(--berry); }
 .event-roster-menu { position: fixed; inset: auto; margin: 0; width: min(235px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 6px; border: 1px solid #dce5f3; border-radius: 12px; color: var(--ink); background: #fbfcff; box-shadow: 0 9px 22px #26395530; }
 .event-roster-menu:popover-open { display: grid; gap: 4px; }
-.event-roster-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; text-align: left; border: 0; border-radius: 8px; color: var(--berry); background: transparent; font-size: 14px; font-weight: 650; }
+.event-roster-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; text-align: left; text-decoration: none; border: 0; border-radius: 8px; color: var(--berry); background: transparent; font-size: 14px; font-weight: 650; }
 .event-roster-menu-item svg { flex-shrink: 0; }
 .event-roster-menu-item:not(:disabled):hover, .event-roster-menu-item:focus-visible { background: #fae7e9; }
 .event-dashboard .event-roster-menu-hint { padding: 4px 10px 7px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.event-roster-menu-item.event-roster-connect { color: var(--ink); }
+.event-roster-menu-item.event-roster-connect:not(:disabled):hover { background: #e9eef8; }
+.event-dashboard .event-roster-connection-state { display: flex; align-items: center; gap: 7px; padding: 8px 10px; color: #3d587a; font-size: 13px; font-weight: 650; }
 .event-dashboard .recipient-assignment-closed { position: relative; overflow: hidden; background: url('../assets/wishlist-empty-gift.png') right -5px bottom -10px / auto 100% no-repeat, linear-gradient(145deg, #fff, #eff2fb); }
 .recipient-assignment-closed > * { max-width: 73%; }
 .recipient-assignment-closed > .button { min-width: min(220px, 73%); }

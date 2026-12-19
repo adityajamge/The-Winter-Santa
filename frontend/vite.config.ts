@@ -19,6 +19,7 @@ export default defineConfig({
         appEvent: resolve(import.meta.dirname, 'app/event.html'),
         appWishlist: resolve(import.meta.dirname, 'app/wishlist.html'),
         appConcierge: resolve(import.meta.dirname, 'app/ai-gift-concierge.html'),
+        appConnections: resolve(import.meta.dirname, 'app/connections.html'),
         invite: resolve(import.meta.dirname, 'invite.html'),
       },
     },
