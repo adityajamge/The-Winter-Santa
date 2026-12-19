@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { ExclusionRule, RecipientDetails, SavedExchange } from './exchanges-contract.ts';
-import { db, drawRevisionCondition, eventKey, exchangeForUser, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipState, readEventMemberships, registrationStateOf, tableName, writeTransaction, type ExchangeRecord } from './exchanges.ts';
-import { matchParticipants, type Assignment } from './matching.ts';
+import { assignmentVersion, drawKey, drawRevisionCondition, eventKey, exchangeForUser, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipState, readAssignmentVersion, readDrawRecord, readEventMemberships, registrationStateOf, tableName, writeTransaction, type DrawRecord, type ExchangeRecord } from './exchanges.ts';
+import { matchParticipants } from './matching.ts';
 import { participantName } from './participants.ts';
 import { readAssignedWishlist } from './wishlists.ts';
 
 type Failure = { statusCode: 404 | 409; message: string };
-type DrawRecord = { id: string; eventKey: string; drawnAt: string; assignments: Assignment[] };
 
 const missing: Failure = { statusCode: 404, message: 'Event not found.' };
 const locked: Failure = { statusCode: 409, message: 'Exclusions can only be managed before the draw.' };
@@ -67,10 +65,6 @@ export async function changeExclusion(ownerId: string, eventId: string, rule: Ex
   return changed;
 }
 
-function drawKey(record: ExchangeRecord): string {
-  return `DRAW#${memberEventId(record)}`;
-}
-
 export async function runDraw(ownerId: string, eventId: string): Promise<SavedExchange | Failure> {
   const event = await getExchangeRecord(eventKey(ownerId, eventId));
   if (!event) return missing;
@@ -86,7 +80,7 @@ export async function runDraw(ownerId: string, eventId: string): Promise<SavedEx
   if (!assignments) return { statusCode: 409, message: 'No valid Secret Santa matching exists. Remove or adjust exclusions and try again.' };
 
   const drawnAt = new Date().toISOString();
-  const draw: DrawRecord = { id: drawKey(event), eventKey: event.id, drawnAt, assignments };
+  const draw: DrawRecord = { id: drawKey(event), eventKey: event.id, drawnAt, version: 1, assignments };
   if (Buffer.byteLength(JSON.stringify(draw)) > 350_000) return { statusCode: 409, message: 'This event is too large for a single atomic draw.' };
   const TableName = tableName();
   const revision = drawRevisionCondition(event);
@@ -103,22 +97,28 @@ export async function runDraw(ownerId: string, eventId: string): Promise<SavedEx
     } },
   ])) return { statusCode: 409, message: 'The draw or event changed while the request was running. Refresh Event Details.' };
 
-  return exchangeForUser({ ...event, exchange: { ...event.exchange, status: 'active', registrationState: 'closed' } }, ownerId);
+  return { ...exchangeForUser({ ...event, exchange: { ...event.exchange, status: 'active', registrationState: 'closed' } }, ownerId), assignmentVersion: 1 };
 }
 
 export async function getRecipient(userId: string, eventId: string): Promise<RecipientDetails | Failure> {
-  const access = await getAccessibleExchange(userId, eventId);
-  if (!access) return missing;
-  const { record } = access;
-  if (record.exchange.status !== 'active' && record.exchange.status !== 'completed') return { statusCode: 409, message: 'Your recipient becomes available after a successful draw.' };
-  const { Item } = await db.send(new GetCommand({ TableName: tableName(), Key: { id: drawKey(record) }, ConsistentRead: true }));
-  const draw = Item as DrawRecord | undefined;
-  if (!draw || draw.eventKey !== record.id) return { statusCode: 409, message: 'No successful draw has been saved for this event.' };
-  const assignment = draw.assignments.find(({ santaId }) => santaId === userId);
-  if (!assignment || assignment.recipientId === userId) return { statusCode: 404, message: 'No recipient is assigned to you.' };
-  const proof = { ...assignment, eventKey: record.id };
-  const wishlist = await readAssignedWishlist(record, userId, proof);
-  if (!wishlist) return { statusCode: 404, message: 'Your recipient is unavailable.' };
-  const name = await participantName(assignment.recipientId, assignment.recipientId === record.eventOwnerId ? 'organizer' : 'participant');
-  return { name, budget: record.exchange.budget, wishlist };
+  for (let attempt = 0; attempt < maxTransactionAttempts; attempt++) {
+    const access = await getAccessibleExchange(userId, eventId);
+    if (!access) return missing;
+    const { record } = access;
+    if (record.exchange.status !== 'active' && record.exchange.status !== 'completed') return { statusCode: 409, message: 'Your recipient becomes available after a successful draw.' };
+    const draw = await readDrawRecord(record);
+    if (!draw) return { statusCode: 409, message: 'No successful draw has been saved for this event.' };
+    const version = assignmentVersion(draw);
+    const assignment = draw.assignments.find(({ santaId }) => santaId === userId);
+    if (!assignment || assignment.recipientId === userId) return { statusCode: 404, message: 'No recipient is assigned to you.' };
+    const proof = { santaId: userId, recipientId: assignment.recipientId, eventKey: record.id };
+    const wishlist = await readAssignedWishlist(record, userId, proof);
+    const name = wishlist && await participantName(assignment.recipientId, assignment.recipientId === record.eventOwnerId ? 'organizer' : 'participant');
+    // Revalidate the private assignment after reading the wishlist and name. A repair
+    // can revoke this giver's access while either read is in progress.
+    if (await readAssignmentVersion(record) !== version) continue;
+    if (!wishlist || !name) return { statusCode: 404, message: 'Your recipient is unavailable.' };
+    return { name, budget: record.exchange.budget, wishlist, assignmentVersion: version, ...(assignment.recipientChange && { recipientChange: assignment.recipientChange }) };
+  }
+  return { statusCode: 409, message: 'Your assignment changed while loading. Try revealing it again.' };
 }

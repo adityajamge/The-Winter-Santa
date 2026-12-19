@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client-cognito-identity-provider';
 import type { Participant, ParticipantRoster } from './exchanges-contract.ts';
-import { drawRevisionCondition, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readEventMemberships, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
+import { drawRevisionCondition, eventKey, getAccessibleExchange, getExchangeRecord, getMembership, maxTransactionAttempts, memberEventId, membershipCondition, membershipState, membershipVersion, readAssignmentVersion, readEventMemberships, readMembership, tableName, writeTransaction, type MembershipRecord, type Transaction } from './exchanges.ts';
 import { readWishlistReadiness } from './wishlists.ts';
 
 const cognito = new CognitoIdentityProviderClient({});
@@ -30,6 +30,7 @@ export async function listParticipants(userId: string, eventId: string): Promise
   const { record, membership } = access;
   const isOrganizer = record.eventOwnerId === userId;
   const canManageMembership = record.exchange.status === 'scheduled';
+  const assignmentVersion = record.exchange.status === 'active' || record.exchange.status === 'completed' ? await readAssignmentVersion(record) : undefined;
   const memberships = new Map((await readEventMemberships(record)).map((member) => [member.id, member]));
   if (membership) {
     const current = await readMembership(membership.id);
@@ -59,13 +60,15 @@ export async function listParticipants(userId: string, eventId: string): Promise
       const participant: Participant = {
         id, name, role: 'participant', isYou, joinedAt: member.createdAt, ready,
         version: isOrganizer || isYou ? membershipVersion(member) : undefined,
+        ...((isOrganizer || isYou) && !isRemoved && member.dropoutRequest && { dropoutRequest: member.dropoutRequest }),
       };
       return { participant, removed: isRemoved };
     }));
     for (const entry of entries) (entry.removed ? removed : participants).push(entry.participant);
   }
+  if (assignmentVersion !== undefined && (participants.length !== record.exchange.participants || await readAssignmentVersion(record) !== assignmentVersion)) return membershipChanged;
   const readyCount = participants.filter(({ ready }) => ready).length;
-  return { count: record.exchange.participants, readyCount, pendingCount: Math.max(0, record.exchange.participants - readyCount), canManageMembership, participants, removed };
+  return { count: record.exchange.participants, readyCount, pendingCount: Math.max(0, record.exchange.participants - readyCount), canManageMembership, participants, removed, ...(assignmentVersion !== undefined && { assignmentVersion }) };
 }
 
 export type MembershipAction = 'remove' | 'leave' | 'approve';

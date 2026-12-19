@@ -149,9 +149,11 @@ export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend
   );
 }
 
-export function Notifications({ events }: { events: Exchange[] }) {
-  if (!events.length) return <p className="field-hint">You have no scheduled draws.</p>;
-  return <div className="panel-stack">{events.map((event) => (
+export function Notifications({ events, changes, onViewEvent }: { events: Exchange[]; changes: Exchange[]; onViewEvent: (id: string) => void }) {
+  if (!events.length && !changes.length) return <p className="field-hint">You have no notifications.</p>;
+  return <div className="panel-stack">{changes.map((event) => (
+    <div className="list-note" key={`assignment:${event.id}`}><Gift size={22} /><div><strong>{event.name}</strong><p>Your Secret Santa assignment changed.</p></div><Button className="text-button" onClick={() => onViewEvent(event.id)}>View Event</Button></div>
+  ))}{events.map((event) => (
     <div className="list-note" key={event.id}><CalendarDays size={22} /><div><strong>{event.name}</strong><p>Draw date {formatDrawDate(event.drawDate)}</p></div></div>
   ))}</div>;
 }

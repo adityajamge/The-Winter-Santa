@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type ExclusionRule, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type DropoutAction, type DropoutRequest, type ExclusionRule, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 
@@ -85,6 +85,16 @@ export async function runSecretSantaDraw(id: string): Promise<Exchange> {
 export async function loadRecipient(id: string, signal: AbortSignal): Promise<RecipientDetails> {
   const { recipient } = await requestEvents<{ recipient: RecipientDetails }>(`${eventsPath}/${encodeURIComponent(id)}/recipient`, { signal });
   return recipient;
+}
+
+export async function requestWithdrawal(id: string): Promise<DropoutRequest> {
+  const { request } = await requestEvents<{ request: DropoutRequest }>(`${eventsPath}/${encodeURIComponent(id)}/dropout-request`, { method: 'POST' });
+  return request;
+}
+
+export async function applyDropout(id: string, input: DropoutAction): Promise<Exchange> {
+  const { event } = await requestEvents<{ event: SavedExchange }>(`${eventsPath}/${encodeURIComponent(id)}/dropouts`, { method: 'POST', body: JSON.stringify(input) });
+  return withArtwork(event);
 }
 
 export async function loadWishlist(id: string, signal: AbortSignal): Promise<WishlistView> {

@@ -7,6 +7,8 @@ export const eventReadinessPath = `${eventDetailsPath}/readiness`;
 export const eventExclusionsPath = `${eventDetailsPath}/exclusions`;
 export const eventDrawPath = `${eventDetailsPath}/draw`;
 export const eventRecipientPath = `${eventDetailsPath}/recipient`;
+export const eventDropoutRequestPath = `${eventDetailsPath}/dropout-request`;
+export const eventDropoutsPath = `${eventDetailsPath}/dropouts`;
 export const eventInvitationPath = `${eventDetailsPath}/invitation`;
 export const eventParticipantsPath = `${eventDetailsPath}/participants`;
 export const eventParticipantPath = `${eventParticipantsPath}/{participantId}`;
@@ -37,7 +39,9 @@ export type ExchangeDetails = ExchangeInput & {
   exclusions: number;
 };
 
-export type SavedExchange = ExchangeDetails & { isOrganizer: boolean };
+export type AssignmentChangeNotice = { version: number; changedAt: string };
+export type DropoutRequest = { id: string; requestedAt: string };
+export type SavedExchange = ExchangeDetails & { isOrganizer: boolean; assignmentVersion?: number; recipientChange?: AssignmentChangeNotice };
 
 export type Participant = {
   id: string;
@@ -47,6 +51,7 @@ export type Participant = {
   isYou: boolean;
   ready: boolean;
   version?: string;
+  dropoutRequest?: DropoutRequest;
 };
 
 export type ParticipantRoster = {
@@ -54,6 +59,7 @@ export type ParticipantRoster = {
   readyCount: number;
   pendingCount: number;
   canManageMembership: boolean;
+  assignmentVersion?: number;
   participants: Participant[];
   removed: Participant[];
 };
@@ -85,7 +91,15 @@ export type WishlistView = WishlistDraft & {
 };
 
 export type ExclusionRule = { firstId: string; secondId: string };
-export type RecipientDetails = { name: string; budget: number; wishlist: WishlistDraft };
+export type RecipientDetails = { name: string; budget: number; wishlist: WishlistDraft; assignmentVersion: number; recipientChange?: AssignmentChangeNotice };
+
+export type DropoutAction = {
+  participantId: string;
+  membershipVersion: string;
+  assignmentVersion: number;
+  action: 'approve' | 'remove';
+  requestId?: string;
+};
 
 export function hasWishlistContent({ items, preferences, interests, avoid }: WishlistDraft): boolean {
   return Boolean(items.length || preferences || interests || avoid);

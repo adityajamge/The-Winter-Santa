@@ -155,7 +155,7 @@ try {
   for (const { santaId, recipientId } of stored.assignments) {
     const response = await reveal(santaId === owner ? id : memberId, santaId);
     assert.equal(response.status, 200, JSON.stringify(response));
-    assert.deepEqual(Object.keys(response.body.recipient).sort(), ['budget', 'name', 'wishlist']);
+    assert.deepEqual(Object.keys(response.body.recipient).sort(), ['assignmentVersion', 'budget', 'name', 'wishlist']);
     assert.equal(response.body.recipient.wishlist.preferences, `Private preferences of ${recipientId}`);
     assert.equal(response.body.recipient.wishlist.items[0].name, `Gift for ${recipientId}`);
     assert(!JSON.stringify(response.body).includes('assignments'));

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, paginateQuery, PutCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import { eventsOwnerIndex, membersByEventIndex, type CreateExchangeRequest, type ExclusionRule, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
+import { eventsOwnerIndex, membersByEventIndex, type AssignmentChangeNotice, type CreateExchangeRequest, type DropoutRequest, type ExclusionRule, type ExchangeDetails, type RegistrationState, type SavedExchange } from './exchanges-contract.ts';
+import type { Assignment } from './matching.ts';
 
 export type ExchangeRecord = {
   id: string;
@@ -20,7 +21,12 @@ export type MembershipRecord = {
   eventKey: string;
   state?: 'joined' | 'left' | 'removed' | 'approved';
   version?: string;
+  dropoutRequest?: DropoutRequest;
+  departedAt?: string;
 };
+
+export type DrawAssignment = Assignment & { recipientChange?: AssignmentChangeNotice };
+export type DrawRecord = { id: string; eventKey: string; drawnAt: string; version?: number; assignments: DrawAssignment[] };
 
 export type Transaction = NonNullable<TransactWriteCommandInput['TransactItems']>;
 export const maxTransactionAttempts = 4;
@@ -43,6 +49,35 @@ export function membershipKey(userId: string, membershipId: string): string {
 
 export function memberEventId(record: Pick<ExchangeRecord, 'id'>): string {
   return createHash('sha256').update(record.id).digest('base64url');
+}
+
+export function drawKey(record: Pick<ExchangeRecord, 'id'>): string {
+  return `DRAW#${memberEventId(record)}`;
+}
+
+export function assignmentVersion(draw: DrawRecord): number {
+  return draw.version ?? 1;
+}
+
+export function assignmentVersionCondition(draw: DrawRecord) {
+  return {
+    expression: draw.version === undefined ? 'attribute_not_exists(#drawVersion)' : '#drawVersion = :drawVersion',
+    names: { '#drawVersion': 'version' },
+    values: draw.version === undefined ? {} : { ':drawVersion': draw.version },
+  };
+}
+
+export async function readDrawRecord(record: Pick<ExchangeRecord, 'id'>): Promise<DrawRecord | undefined> {
+  const { Item } = await db.send(new GetCommand({ TableName: tableName(), Key: { id: drawKey(record) }, ConsistentRead: true }));
+  const draw = Item as DrawRecord | undefined;
+  return draw?.eventKey === record.id ? draw : undefined;
+}
+
+export async function readAssignmentVersion(record: Pick<ExchangeRecord, 'id'>): Promise<number | undefined> {
+  const { Item } = await db.send(new GetCommand({ TableName: tableName(), Key: { id: drawKey(record) }, ConsistentRead: true,
+    ProjectionExpression: 'id, #drawVersion', ExpressionAttributeNames: { '#drawVersion': 'version' },
+  }));
+  return Item ? (Item.version as number | undefined) ?? 1 : undefined;
 }
 
 export async function getExchangeRecord(id: string): Promise<ExchangeRecord | undefined> {
@@ -115,6 +150,16 @@ export function exchangeForUser(record: ExchangeRecord, userId: string): SavedEx
   return { id: isOrganizer ? id : memberEventId(record), name, budget, drawDate, participants, status, registrationState: registrationStateOf(record), exclusions: record.mutualExclusions?.length ?? 0, isOrganizer };
 }
 
+async function exchangeWithAssignmentInfo(record: ExchangeRecord, userId: string): Promise<SavedExchange | undefined> {
+  const exchange = exchangeForUser(record, userId);
+  if (record.exchange.status !== 'active' && record.exchange.status !== 'completed') return exchange;
+  const draw = await readDrawRecord(record);
+  if (!draw) return exchange;
+  const ownAssignment = draw.assignments.find(({ santaId }) => santaId === userId);
+  if (!ownAssignment) return;
+  return { ...exchange, assignmentVersion: assignmentVersion(draw), ...(ownAssignment.recipientChange && { recipientChange: ownAssignment.recipientChange }) };
+}
+
 export function registrationStateOf(record: ExchangeRecord): RegistrationState {
   return record.exchange.status === 'scheduled' ? record.exchange.registrationState ?? 'open' : 'closed';
 }
@@ -133,7 +178,7 @@ export async function getAccessibleExchange(userId: string, id: string) {
 export async function getExchange(userId: string, id: string): Promise<SavedExchange | undefined> {
   const access = await getAccessibleExchange(userId, id);
   const record = access?.record;
-  return record && exchangeForUser(record, userId);
+  return record && exchangeWithAssignmentInfo(record, userId);
 }
 
 export async function listExchanges(userId: string): Promise<SavedExchange[]> {
@@ -153,10 +198,10 @@ export async function listExchanges(userId: string): Promise<SavedExchange[]> {
         const membership = await readMembership(record.id);
         if (!membership || membershipState(membership) !== 'joined' || membership.eventOwnerId !== userId) return;
         const event = await getExchangeRecord(membership.eventKey);
-        return event && exchangeForUser(event, userId);
+        return event && exchangeWithAssignmentInfo(event, userId);
       }
       const event = await getExchangeRecord(record.id);
-      return event && exchangeForUser(event, userId);
+      return event && exchangeWithAssignmentInfo(event, userId);
     }));
     exchanges.push(...pageEvents.filter((event) => event !== undefined));
   }

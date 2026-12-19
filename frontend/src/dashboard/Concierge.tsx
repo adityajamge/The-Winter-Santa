@@ -3,7 +3,7 @@ import { Check, ChevronDown, Coins, Gift, Heart, LayoutGrid, Sparkles, SquarePen
 import { wishlistLimits } from '../../../backend/src/exchanges-contract';
 import { giftConciergeLimits, giftInterests, type GiftIdea, type GiftResponse } from '../../../backend/src/concierge-contract';
 import { Button } from '../components/Button';
-import { loadWishlist, requestGiftIdeas, saveWishlist } from './events-api';
+import { EventsApiError, loadRecipient, loadWishlist, requestGiftIdeas, saveWishlist } from './events-api';
 import { formatBudget, giftIdeas, type Exchange } from './model';
 import robot from '../assets/concierge-robot.jpg';
 import './concierge.css';
@@ -25,10 +25,10 @@ function findSampleIdeas(category: string, budget: number, context: string) {
     .sort((a, b) => relevance(b) - relevance(a)).slice(0, giftConciergeLimits.ideas);
 }
 
-export type RecipientGiftContext = { budget: number; interests: string; preferences: string; avoid: string };
-type ConciergeProps = { budget: number; events: Exchange[]; eventsLoading: boolean; signedIn: boolean; recipientContext?: RecipientGiftContext };
+export type RecipientGiftContext = { eventId: string; assignmentVersion: number; budget: number; interests: string; preferences: string; avoid: string };
+type ConciergeProps = { budget: number; events: Exchange[]; eventsLoading: boolean; signedIn: boolean; recipientContext?: RecipientGiftContext; onRecipientUnavailable?: () => void };
 
-export function ConciergePage({ budget, events, eventsLoading, signedIn, recipientContext }: ConciergeProps) {
+export function ConciergePage({ budget, events, eventsLoading, signedIn, recipientContext, onRecipientUnavailable }: ConciergeProps) {
   const [context, setContext] = useState(() => recipientContext ? [
     recipientContext.interests && `Interests: ${recipientContext.interests}`,
     recipientContext.avoid && `Avoid: ${recipientContext.avoid}`,
@@ -65,6 +65,16 @@ export function ConciergePage({ budget, events, eventsLoading, signedIn, recipie
     setGenerating(true);
     setResults(undefined);
     try {
+      if (recipientContext) {
+        try {
+          const current = await loadRecipient(recipientContext.eventId, new AbortController().signal);
+          if ((current.recipientChange?.version ?? 0) > recipientContext.assignmentVersion) { onRecipientUnavailable?.(); return; }
+        } catch (failure) {
+          if (failure instanceof EventsApiError && (failure.status === 404 || failure.status === 409)) onRecipientUnavailable?.();
+          else setError('Could not verify your current assignment. Try again.');
+          return;
+        }
+      }
       const response = await requestGiftIdeas(input);
       setResults(response.ideas);
       setSource(response.source);

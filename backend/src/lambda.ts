@@ -4,7 +4,7 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventDrawPath, eventExclusionsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
@@ -14,6 +14,7 @@ import { changeWishlist, getWishlist, parseWishlistDraft } from './wishlists.ts'
 import { giftConciergePath } from './concierge-contract.ts';
 import { generateGiftIdeas, parseGiftRequest } from './concierge.ts';
 import { changeExclusion, getRecipient, listExclusions, parseExclusion, runDraw } from './draw.ts';
+import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -42,6 +43,7 @@ const privateRoutes = new Set([
   `POST ${giftConciergePath}`,
   `GET ${eventExclusionsPath}`, `POST ${eventExclusionsPath}`, `DELETE ${eventExclusionsPath}`,
   `POST ${eventDrawPath}`, `GET ${eventRecipientPath}`,
+  `POST ${eventDropoutRequestPath}`, `POST ${eventDropoutsPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -124,6 +126,10 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
       const result = await getRecipient(userId, eventId);
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { recipient: result });
     }
+    if (routeKey === `POST ${eventDropoutRequestPath}`) {
+      const result = await requestDropout(userId, eventId);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { request: result });
+    }
 
     if (routeKey === `GET ${eventWishlistPath}`) {
       const wishlist = await getWishlist(userId, eventId);
@@ -161,6 +167,12 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     }
 
     if (!uuidPattern.test(eventId)) return json(404, { message: 'Event not found.' });
+    if (routeKey === `POST ${eventDropoutsPath}`) {
+      const input = parseDropoutAction(parseBody(event));
+      if (!input) return json(400, { message: 'Choose a participant, action and current assignment version.' });
+      const result = await applyDropout(userId, eventId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { event: result });
+    }
     if (routeKey === `GET ${eventExclusionsPath}`) {
       const result = await listExclusions(userId, eventId);
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { rules: result });

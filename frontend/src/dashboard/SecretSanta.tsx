@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Gift, LockKeyhole, Shuffle, Sparkles } from 'lucide-react';
 import type { ExclusionRule, Participant, RecipientDetails } from '../../../backend/src/exchanges-contract';
 import { Button, ButtonLink } from '../components/Button';
@@ -13,7 +13,7 @@ export function DrawControls({ event, onManageExclusions, onDraw, onRefresh }: {
   const blocked = event.registrationState !== 'closed' || event.participants < 3;
 
   async function draw() {
-    if (busy || blocked || !window.confirm('Run the Secret Santa draw now? Participant membership and exclusions will be locked.')) return;
+    if (busy || blocked || !window.confirm('Run the Secret Santa draw now? Registration and exclusions will be locked. A later withdrawal requires organizer approval or removal and assignment repair.')) return;
     setBusy(true);
     setError('');
     try {
@@ -125,33 +125,48 @@ export function ExclusionManager({ event, onBack, onChange }: { event: Exchange;
 const price = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 export function RecipientReveal({ event, onGiftIdeas }: { event: Exchange; onGiftIdeas: (recipient: RecipientDetails) => void }) {
-  const [recipient, setRecipient] = useState<RecipientDetails>();
+  const [loadedRecipient, setRecipient] = useState<RecipientDetails>();
+  const [opened, setOpened] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const request = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function reveal() {
-    if (loading) return;
+  useEffect(() => {
+    if (!opened) return;
     const controller = new AbortController();
-    request.current = controller;
     setLoading(true);
     setError('');
-    try {
-      const current = await loadRecipient(event.id, controller.signal);
+    loadRecipient(event.id, controller.signal).then((current) => {
       if (!controller.signal.aborted) setRecipient(current);
-    } catch (failure) {
+    }).catch((failure: unknown) => {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Could not reveal your recipient.');
-    } finally {
+      if (!controller.signal.aborted) setRecipient(undefined);
+    }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
-    }
+    });
+    return () => controller.abort();
+  }, [event.id, event.assignmentVersion, opened, refresh]);
+
+  function reveal() {
+    setOpened(true);
+    setRefresh((current) => current + 1);
   }
+
+  function hide() {
+    setOpened(false);
+    setRecipient(undefined);
+    setLoading(false);
+    setError('');
+  }
+
+  const recipient = loadedRecipient && loadedRecipient.assignmentVersion >= (event.assignmentVersion ?? 1) ? loadedRecipient : undefined;
+  const notice = recipient?.recipientChange ?? event.recipientChange;
 
   return <section className="panel-section" aria-label="Private recipient">
     <h3><LockKeyhole size={18} /> Your Secret Santa assignment</h3>
+    {notice && <p className="panel-note" role="status">Your assignment changed. Review your updated recipient before buying a gift.</p>}
     {!recipient ? <>
       <p>Open your private assignment to see who you will give a gift to.</p>
-      <Button className="button button-primary button-small" loading={loading} loadingLabel="Revealing your recipient" onClick={() => void reveal()}><Gift size={18} /> Reveal My Recipient</Button>
+      <Button className="button button-primary button-small" loading={loading} loadingLabel="Revealing your recipient" onClick={reveal}><Gift size={18} /> Reveal My Recipient</Button>
       {error && <p role="alert" className="form-error">{error}</p>}
     </> : <>
       <div className="reveal-card" role="status"><Gift size={28} /><div><small>Your recipient</small><strong>{recipient.name}</strong></div></div>
@@ -172,7 +187,7 @@ export function RecipientReveal({ event, onGiftIdeas }: { event: Exchange; onGif
       </dl>
       <div className="invite-actions">
         <Button className="button button-secondary button-small" onClick={() => onGiftIdeas(recipient)}><Sparkles size={17} /> Get Gift Ideas</Button>
-        <Button className="text-button" onClick={() => setRecipient(undefined)}>Hide Recipient</Button>
+        <Button className="text-button" onClick={hide}>Hide Recipient</Button>
       </div>
     </>}
   </section>;
