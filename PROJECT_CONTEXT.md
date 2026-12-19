@@ -15,6 +15,8 @@ Read this file at the start of each new chat before resuming project work. Updat
 
 Add each new AWS service to the list below as part of the change that introduces it. Record what it does, which feature uses it, and its deployment status. Update the existing entry when a service takes on a new role.
 
+On December 20, 2026, Aditya decided to remove the Christmas Championship and the later Mumbai-configuration and local-simulator changes from `main` and `aditya-jamge`, because they are outside the Secret Santa problem statement and add unwanted complexity. Both branches were returned to `3b6a8b6` (the state after friend invitations) with a revert commit that keeps history. The reverted commits are `63cd9d0`, `2afe2ba`, `d8b0344` and a deploy fix `5abe72e`. `piyush-patil` still contains them, so do not merge `piyush-patil` into `main` or `aditya-jamge` again. The API has 39 routes after the revert. If many more routes are added, CloudFormation can fail with "final policy size is bigger than the limit (20480)" because the stock CDK Lambda integration adds one resource-policy statement per route; `5abe72e` shows a role-based integration that avoids it.
+
 ## Frontend button standard
 
 - Use the shared `Button` component in `frontend/src/components/Button.tsx` for application actions, including form submissions and icon buttons. Use `ButtonLink` for navigation links styled as buttons. Both share the same press animation and interaction styles.
