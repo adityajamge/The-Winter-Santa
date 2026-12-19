@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
+import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type ChatChannel, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type EventChat, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type SendChatMessage, type SentChatMessage, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
 
@@ -95,6 +95,16 @@ export async function loadGiftProgress(id: string, signal: AbortSignal): Promise
 export async function updateGiftStatus(id: string, input: GiftStatusUpdate): Promise<GiftProgress> {
   const { progress } = await requestEvents<{ progress: GiftProgress }>(`${eventsPath}/${encodeURIComponent(id)}/gifts`, { method: 'PUT', body: JSON.stringify(input) });
   return progress;
+}
+
+export async function loadEventChat(id: string, signal: AbortSignal, page?: { channel: ChatChannel; before: string }): Promise<EventChat> {
+  const query = page ? `?${new URLSearchParams(page)}` : '';
+  const { chat } = await requestEvents<{ chat: EventChat }>(`${eventsPath}/${encodeURIComponent(id)}/chat${query}`, { signal });
+  return chat;
+}
+
+export function sendChatMessage(id: string, input: SendChatMessage): Promise<SentChatMessage> {
+  return requestEvents(`${eventsPath}/${encodeURIComponent(id)}/chat`, { method: 'POST', body: JSON.stringify(input) });
 }
 
 export async function requestWithdrawal(id: string): Promise<DropoutRequest> {

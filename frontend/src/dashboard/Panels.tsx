@@ -1,9 +1,9 @@
 import { Button } from '../components/Button';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Gift, LockKeyhole, Plus, Send, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Gift, LockKeyhole, Plus, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
-import { formatBudget, formatDrawDate, giftNoticeText, type ChatMessage, type Exchange } from './model';
+import { formatBudget, formatDrawDate, giftNoticeText, type Exchange } from './model';
 
 export function Panel({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -96,35 +96,6 @@ export function EventList({ exchanges, onView }: { exchanges: Exchange[]; onView
         </li>
       ))}
     </ul>
-  );
-}
-
-export function Messages({ messages, onSend }: { messages: ChatMessage[]; onSend: (message: ChatMessage) => void }) {
-  const log = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages]);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const message = String(new FormData(form).get('message')).trim();
-    if (message) {
-      onSend({ id: crypto.randomUUID(), text: message, sender: 'you' });
-      form.reset();
-    }
-  }
-
-  return (
-    <div className="panel-stack">
-      <p className="panel-note"><LockKeyhole size={17} /> Demo conversation with your anonymous Santa.</p>
-      <div className="chat-log" ref={log} role="log" aria-label="Conversation" tabIndex={0}>
-        {messages.map((message) => <div key={message.id} className={`chat-message chat-${message.sender}`}><strong>{message.sender === 'you' ? 'You' : 'Anonymous Santa'}</strong><p>{message.text}</p></div>)}
-      </div>
-      <form className="chat-form" onSubmit={submit}>
-        <input name="message" aria-label="Your message" placeholder="Write a reply…" maxLength={400} pattern=".*\S.*" required />
-        <Button type="submit" className="button button-primary" aria-label="Send preview message"><Send size={19} /></Button>
-      </form>
-    </div>
   );
 }
 

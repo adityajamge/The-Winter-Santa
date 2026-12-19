@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { ArrowRight, Bell, CalendarDays, Check, Gift, Heart, House, Link2, Menu, MessageSquare, Plus, Snowflake, Sparkle, Sparkles, UserRound, UserRoundPlus, Users, X, type LucideIcon } from 'lucide-react';
 import type { CreateExchangeRequest, GiftNotice, RecipientDetails } from '../../backend/src/exchanges-contract';
 import santaCap from './assets/santa-cap.png';
-import { CreateEvent, Messages, Notifications, Panel } from './dashboard/Panels';
+import { CreateEvent, EventList, Notifications, Panel } from './dashboard/Panels';
 import { ConciergePage, type RecipientGiftContext } from './dashboard/Concierge';
 import { Invite } from './dashboard/Invite';
 import { EventStatusBadge } from './dashboard/Lifecycle';
@@ -15,13 +15,13 @@ import { AccountMenu } from './dashboard/AccountMenu';
 import { EventSkeletons, ProfileLoading, Skeleton } from './dashboard/Loading';
 import { legacyPhotoUrl, useAccountProfile } from './dashboard/profile-api';
 import { EventsApiError, loadEvent, loadEvents, saveEvent } from './dashboard/events-api';
-import { eventArtwork, giftIdeas, initialEvents, initialMessages, type Exchange } from './dashboard/model';
+import { eventArtwork, giftIdeas, initialEvents, type Exchange } from './dashboard/model';
 
 const ProfilePage = lazy(() => import('./dashboard/Profile').then((module) => ({ default: module.ProfilePage })));
 
 const titles = {
   create: 'Create Event', events: 'My Events', wishlist: 'My Wishlist',
-  concierge: 'AI Gift Concierge', messages: 'Anonymous Santa Chat', profile: 'Profile',
+  concierge: 'AI Gift Concierge', messages: 'Event Chats', profile: 'Profile',
   notifications: 'Notifications', invite: 'Invite Friends',
 };
 
@@ -49,6 +49,10 @@ function wishlistEventFromUrl() {
 
 function eventFromUrl() {
   return currentAppRoute() === eventRoute ? new URLSearchParams(window.location.search).get('event') ?? undefined : undefined;
+}
+
+function eventSectionFromUrl() {
+  return currentAppRoute() === eventRoute && new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' as const : 'overview' as const;
 }
 
 function giftNoticeKey(eventId: string, notice: GiftNotice) {
@@ -95,6 +99,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const [route, setRoute] = useState(currentAppRoute);
   const [wishlistEventId, setWishlistEventId] = useState(wishlistEventFromUrl);
   const [eventId, setEventId] = useState(eventFromUrl);
+  const [eventSection, setEventSection] = useState(eventSectionFromUrl);
   const [eventRequest, setEventRequest] = useState<{ id: string; status: 'loading' | 'ready' | 'error'; message?: string }>();
   const [eventRetry, setEventRetry] = useState(0);
   const showingProfile = route === profileRoute;
@@ -104,8 +109,6 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
   const [eventsLoaded, setEventsLoaded] = useState(!signedIn);
   const [eventsRefresh, setEventsRefresh] = useState(0);
   const [eventsRetrying, setEventsRetrying] = useState(false);
-  const [messages, setMessages] = useState(initialMessages);
-  const [unread, setUnread] = useState(initialMessages.length);
   const [notificationUnread, setNotificationUnread] = useState(true);
   const [seenRecipientChanges, setSeenRecipientChanges] = useState<Record<string, number>>({});
   const [seenGiftNotices, setSeenGiftNotices] = useState<Record<string, number>>({});
@@ -129,6 +132,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       setRoute(currentAppRoute());
       setWishlistEventId(wishlistEventFromUrl());
       setEventId(eventFromUrl());
+      setEventSection(eventSectionFromUrl());
       setGiftContext(undefined);
       setPanel(undefined);
       setMenuOpen(false);
@@ -203,7 +207,8 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
   useEffect(() => {
     if (route === eventRoute && eventId && window.location.pathname !== eventRoute) {
-      window.history.replaceState(null, '', `${eventRoute}?${new URLSearchParams({ event: eventId })}`);
+      const params = new URLSearchParams({ event: eventId, ...(eventSection === 'chat' && { tab: 'chat' }) });
+      window.history.replaceState(null, '', `${eventRoute}?${params}`);
     }
     const requestedId = route === eventRoute ? eventId : route === wishlistRoute ? wishlistEventId : undefined;
     if (!signedIn || !requestedId) return;
@@ -224,7 +229,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       }
     });
     return () => request.abort();
-  }, [signedIn, route, eventId, wishlistEventId, eventRetry]);
+  }, [signedIn, route, eventId, eventSection, wishlistEventId, eventRetry]);
 
   function refreshEvents() {
     setEventsStatus('loading');
@@ -236,12 +241,13 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
     refreshEvents();
   }
 
-  function navigatePage(nextRoute: AppRoute, eventId?: string) {
-    const target = (nextRoute === wishlistRoute || nextRoute === eventRoute) && eventId ? `${nextRoute}?${new URLSearchParams({ event: eventId })}` : nextRoute;
+  function navigatePage(nextRoute: AppRoute, eventId?: string, section: 'overview' | 'chat' = 'overview') {
+    const target = (nextRoute === wishlistRoute || nextRoute === eventRoute) && eventId ? `${nextRoute}?${new URLSearchParams({ event: eventId, ...(nextRoute === eventRoute && section === 'chat' && { tab: 'chat' }) })}` : nextRoute;
     if (window.location.pathname + window.location.search + window.location.hash !== target) window.history.pushState(null, '', target);
     setRoute(nextRoute);
     setWishlistEventId(nextRoute === wishlistRoute ? eventId : undefined);
     setEventId(nextRoute === eventRoute ? eventId : undefined);
+    setEventSection(nextRoute === eventRoute ? section : 'overview');
     setGiftContext(undefined);
     setPanel(undefined);
     setMenuOpen(false);
@@ -271,8 +277,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       setSeenRecipientChanges((current) => ({ ...current, ...Object.fromEntries(events.filter((event) => event.recipientChange).map((event) => [event.id, event.recipientChange!.version])) }));
       setSeenGiftNotices((current) => ({ ...current, ...Object.fromEntries(events.flatMap((event) => (event.giftNotices ?? []).map((notice) => [giftNoticeKey(event.id, notice), notice.revision]))) }));
     }
-    if (view === 'messages') setUnread(0);
-    if (signedIn && eventsStatus !== 'loading' && view === 'invite') refreshEvents();
+    if (signedIn && eventsStatus !== 'loading' && (view === 'invite' || view === 'messages')) refreshEvents();
     setPanel({ view, id });
   }
 
@@ -368,7 +373,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
             <ButtonLink key={view} href={pageRoutes[view]} className={`nav-link nav-${view}${route === pageRoutes[view] || (view === 'events' && route === eventRoute) ? ' nav-active' : ''}`} aria-current={route === pageRoutes[view] ? 'page' : view === 'events' && route === eventRoute ? 'location' : undefined} onClick={(event) => followPage(event, pageRoutes[view])}><Icon /><span>{label}</span></ButtonLink>
           ) : (
             <Button type="button" key={view} onClick={() => openPanel(view)} className={`nav-link nav-${view}`}>
-              <Icon /><span>{label}</span>{view === 'messages' && unread > 0 && <span className="nav-count" aria-label={`${unread} unread`}>{unread}</span>}
+              <Icon /><span>{label}</span>
             </Button>
           ))}
         </nav>
@@ -399,7 +404,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
 
         {showingProfile ? <Suspense fallback={<ProfileLoading />}><ProfilePage account={account} name={profileName} initials={profileInitials} onSignOut={onSignOut} signingOut={signingOut} /></Suspense>
           : route === eventsRoute ? <MyEventsPage events={events} loading={eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} onCreate={() => openPanel('create')} onInvite={(id) => openPanel('invite', id)} onView={(id) => openPanel('event', id)} onWishlist={signedIn ? (id) => openPanel('wishlist', id) : undefined} />
-          : route === eventRoute ? selectedEvent ? <EventDashboard key={selectedEvent.id} event={selectedEvent} signedIn={signedIn} onBack={(click) => followPage(click, eventsRoute)} onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined} onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined} onChange={refreshEvents} onUpdate={applyLifecycle} onLeave={() => leaveEvent(selectedEvent.id)} onGiftIdeas={(recipient) => openRecipientConcierge(recipient, selectedEvent.id)} onExclusionsChange={(count) => { setEvents((current) => current.map((item) => item.id === selectedEvent.id ? { ...item, exclusions: count } : item)); refreshEvents(); }} />
+          : route === eventRoute ? selectedEvent ? <EventDashboard key={`${selectedEvent.id}:${eventSection}`} event={selectedEvent} initialTab={eventSection} signedIn={signedIn} onBack={(click) => followPage(click, eventsRoute)} onInvite={inviteableEvents.includes(selectedEvent) ? () => openPanel('invite', selectedEvent.id) : undefined} onWishlist={signedIn ? () => openPanel('wishlist', selectedEvent.id) : undefined} onChange={refreshEvents} onUpdate={applyLifecycle} onLeave={() => leaveEvent(selectedEvent.id)} onGiftIdeas={(recipient) => openRecipientConcierge(recipient, selectedEvent.id)} onExclusionsChange={(count) => { setEvents((current) => current.map((item) => item.id === selectedEvent.id ? { ...item, exclusions: count } : item)); refreshEvents(); }} />
             : <EventDashboardState loading={Boolean(signedIn && eventId && (eventRequest?.id !== eventId || eventRequest.status === 'loading'))} message={eventRequest?.id === eventId ? eventRequest?.message : undefined} onBack={(click) => followPage(click, eventsRoute)} onRetry={signedIn && eventId ? () => setEventRetry((current) => current + 1) : undefined} />
           : route === wishlistRoute ? <WishlistPage events={signedIn ? events : []} loading={signedIn && eventsListLoading} loaded={eventsLoaded} feedback={eventsFeedback} selectedId={wishlistEventId} onSelect={selectWishlistEvent} onViewEvent={viewWishlistEvent} onBrowseEvents={(event) => followPage(event, eventsRoute)} />
           : route === conciergeRoute ? <ConciergePage key={giftContext ? 'recipient' : 'general'} recipientContext={giftContext} onRecipientUnavailable={() => { setGiftContext(undefined); setNotice('Your assignment changed or is unavailable. Review your current recipient.'); }} events={signedIn ? events : []} budget={events.find((event) => event.status === 'active')?.budget ?? events[0]?.budget ?? 500} eventsLoading={signedIn && eventsListLoading} signedIn={signedIn} />
@@ -449,7 +454,7 @@ export default function App({ email, onSignOut, signingOut = false }: { email?: 
       {panel && panelTitle && (
         <Panel title={panelTitle} key={`${panel.view}:${panel.id ?? ''}`} onClose={() => setPanel(undefined)}>
           {panel.view === 'create' && <CreateEvent onCreate={createEvent} />}
-          {panel.view === 'messages' && <Messages messages={messages} onSend={(message) => setMessages((current) => [...current, message])} />}
+          {panel.view === 'messages' && <div className="panel-stack">{eventsFeedback}{events.length ? <><p className="field-hint">Choose an event to open its group and private conversations.</p><EventList exchanges={events} onView={(id) => navigatePage(eventRoute, id, 'chat')} /></> : eventsStatus === 'ready' && <p className="field-hint">Join or create an event to start chatting.</p>}</div>}
           {panel.view === 'notifications' && <Notifications events={scheduledEvents} changes={changedAssignments} giftEvents={giftEvents} onViewEvent={(id) => openPanel('event', id)} />}
           {panel.view === 'invite' && <Invite events={inviteableEvents} initialId={panel.id} />}
         </Panel>

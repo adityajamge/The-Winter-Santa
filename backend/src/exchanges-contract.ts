@@ -10,6 +10,7 @@ export const eventRecipientPath = `${eventDetailsPath}/recipient`;
 export const eventDropoutRequestPath = `${eventDetailsPath}/dropout-request`;
 export const eventDropoutsPath = `${eventDetailsPath}/dropouts`;
 export const eventGiftsPath = `${eventDetailsPath}/gifts`;
+export const eventChatPath = `${eventDetailsPath}/chat`;
 export const eventInvitationPath = `${eventDetailsPath}/invitation`;
 export const eventParticipantsPath = `${eventDetailsPath}/participants`;
 export const eventParticipantPath = `${eventParticipantsPath}/{participantId}`;
@@ -123,6 +124,15 @@ export type GiftProgress = {
 };
 
 export type GiftStatusUpdate = { direction: GiftDirection; status: Exclude<GiftStatus, 'PENDING'>; assignmentVersion: number; revision: number };
+
+export const chatChannels = ['group', 'santa', 'recipient'] as const;
+export type ChatChannel = typeof chatChannels[number];
+export const chatLimits = { text: 500, pageSize: 40 } as const;
+export type EventChatMessage = { id: string; text: string; sentAt: string; senderName: string; isYou: boolean };
+export type EventChatThread = { channel: ChatChannel; title: string; description: string; messages: EventChatMessage[]; before?: string };
+export type EventChat = { assignmentVersion?: number; canWrite: boolean; threads: EventChatThread[] };
+export type SendChatMessage = { channel: ChatChannel; text: string; requestId: string; assignmentVersion?: number };
+export type SentChatMessage = { channel: ChatChannel; assignmentVersion?: number; message: EventChatMessage };
 
 export function hasWishlistContent({ items, preferences, interests, avoid }: WishlistDraft): boolean {
   return Boolean(items.length || preferences || interests || avoid);

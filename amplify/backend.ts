@@ -5,7 +5,7 @@ import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { giftConciergePath } from '../backend/src/concierge-contract.ts';
-import { eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
+import { eventChatPath, eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsApiName, eventsOwnerIndex, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, membersByEventIndex, participantApprovalPath } from '../backend/src/exchanges-contract.ts';
 import { healthPath } from '../backend/src/health.ts';
 import { auth } from './auth/resource.ts';
 import { apiFunction } from './functions/api/resource.ts';
@@ -56,6 +56,7 @@ httpApi.addRoutes({ path: eventRecipientPath, methods: [HttpMethod.GET], integra
 httpApi.addRoutes({ path: eventDropoutRequestPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventDropoutsPath, methods: [HttpMethod.POST], integration });
 httpApi.addRoutes({ path: eventGiftsPath, methods: [HttpMethod.GET, HttpMethod.PUT], integration });
+httpApi.addRoutes({ path: eventChatPath, methods: [HttpMethod.GET, HttpMethod.POST], integration });
 const conciergeRoutes = httpApi.addRoutes({ path: giftConciergePath, methods: [HttpMethod.POST], integration });
 const apiStage = httpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
 if (apiStage) {

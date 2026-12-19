@@ -25,13 +25,6 @@ export const giftIdeas = [
   { name: 'Adjustable phone stand', category: 'Tech', price: 499, detail: 'Handy for video calls, recipes, and a tidier desk.' },
 ];
 
-export type ChatMessage = { id: string; text: string; sender: 'santa' | 'you' };
-
-export const initialMessages: ChatMessage[] = [
-  { id: '1', sender: 'santa', text: 'Hi! Your Secret Santa here. Is there a colour you reach for most often?' },
-  { id: '2', sender: 'santa', text: 'Would a mystery or a cozy read be more your style?' },
-];
-
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 

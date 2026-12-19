@@ -36,7 +36,7 @@ Run `npm run build` to check TypeScript and build both apps. After building, `np
 - The existing HTTP API routes the health check, invitation preview, and authenticated event and invitation operations to the Node.js 22 Lambda. The Lambda takes the user's identity from the verified Cognito access token.
 - One on-demand DynamoDB table stores events, their active invitations, and participant memberships. The `EventsByOwner` index lists events a user organized or joined. Hosted branch stacks retain the table on deletion.
 - Organizers share a reusable invitation link from **Invite Friends**. Guests open `/invite`, sign in or register if needed, and choose **Join Event** to add the event to **My Events**. Each link expires after seven days and the organizer can revoke or replace it.
-- Members manage private, event-specific wishlists and readiness. Draw assignments, messages, and gift tracking are still previews.
+- Members manage private, event-specific wishlists and readiness, reveal their Secret Santa assignment, and track incoming and outgoing gifts. The event dashboard includes a group chat and private Santa conversations via authenticated `GET` and `POST /api/events/{eventId}/chat`. Chat requires the deployed backend routes. The giver sees their recipient's name, while the recipient's conversation labels the giver as Anonymous Santa.
 
 Use `npm run check:aws` to type-check the infrastructure without AWS credentials. `npm run dev` runs the local Express health endpoint and Vite frontend. Signed-in event requests go from the frontend to the API endpoint in `amplify_outputs.json`; they do not use a local DynamoDB database.
 

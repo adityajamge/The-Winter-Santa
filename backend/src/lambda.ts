@@ -4,7 +4,7 @@ import type {
   APIGatewayProxyEventV2WithRequestContext,
   APIGatewayProxyStructuredResultV2,
 } from 'aws-lambda';
-import { eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
+import { eventChatPath, eventDetailsPath, eventDrawPath, eventDropoutRequestPath, eventDropoutsPath, eventExclusionsPath, eventGiftsPath, eventInvitationPath, eventLifecyclePath, eventMembershipPath, eventParticipantPath, eventParticipantsPath, eventReadinessPath, eventRecipientPath, eventsPath, eventWishlistPath, invitationJoinPath, invitationPreviewPath, isInvitationToken, participantApprovalPath, type CreateExchangeRequest } from './exchanges-contract.ts';
 import { createExchange, getExchange, listExchanges } from './exchanges.ts';
 import { healthPath, healthResponse } from './health.ts';
 import { issueInvitation, joinInvitation, previewInvitation, revokeInvitation } from './invitations.ts';
@@ -16,6 +16,7 @@ import { generateGiftIdeas, parseGiftRequest } from './concierge.ts';
 import { changeExclusion, getRecipient, listExclusions, parseExclusion, runDraw } from './draw.ts';
 import { applyDropout, parseDropoutAction, requestDropout } from './dropouts.ts';
 import { changeGiftStatus, getGiftProgress, parseGiftStatusUpdate } from './gifts.ts';
+import { getEventChat, isChatChannel, isChatCursor, parseChatMessage, sendEventChat } from './chat.ts';
 
 type ApiEvent = APIGatewayProxyEventV2WithRequestContext<APIGatewayEventRequestContextV2 & {
   authorizer?: APIGatewayEventRequestContextJWTAuthorizer;
@@ -46,6 +47,7 @@ const privateRoutes = new Set([
   `POST ${eventDrawPath}`, `GET ${eventRecipientPath}`,
   `POST ${eventDropoutRequestPath}`, `POST ${eventDropoutsPath}`,
   `GET ${eventGiftsPath}`, `PUT ${eventGiftsPath}`,
+  `GET ${eventChatPath}`, `POST ${eventChatPath}`,
 ]);
 
 function parseBody(event: ApiEvent): Record<string, unknown> | null {
@@ -136,6 +138,18 @@ export async function handler(event: ApiEvent): Promise<APIGatewayProxyStructure
     if (routeKey === `GET ${eventGiftsPath}`) {
       const result = await getGiftProgress(userId, eventId);
       return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { progress: result });
+    }
+    if (routeKey === `GET ${eventChatPath}`) {
+      const { channel, before } = event.queryStringParameters ?? {};
+      if ((channel !== undefined && !isChatChannel(channel)) || (before !== undefined && (!channel || !isChatCursor(before)))) return json(400, { message: 'Choose a valid conversation and message cursor.' });
+      const result = await getEventChat(userId, eventId, channel, before);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(200, { chat: result });
+    }
+    if (routeKey === `POST ${eventChatPath}`) {
+      const input = event.body && event.body.length <= 8192 ? parseChatMessage(parseBody(event)) : undefined;
+      if (!input) return json(400, { message: 'Choose a conversation and enter a message of up to 500 characters.' });
+      const result = await sendEventChat(userId, eventId, input);
+      return 'statusCode' in result ? json(result.statusCode, { message: result.message }) : json(201, result);
     }
     if (routeKey === `PUT ${eventGiftsPath}`) {
       const input = parseGiftStatusUpdate(parseBody(event));
