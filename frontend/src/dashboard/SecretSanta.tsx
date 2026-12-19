@@ -161,8 +161,8 @@ export function RecipientReveal({ event, onGiftIdeas }: { event: Exchange; onGif
   const recipient = loadedRecipient && loadedRecipient.assignmentVersion >= (event.assignmentVersion ?? 1) ? loadedRecipient : undefined;
   const notice = recipient?.recipientChange ?? event.recipientChange;
 
-  return <section className="panel-section" aria-label="Private recipient">
-    <h3><LockKeyhole size={18} /> Your Secret Santa assignment</h3>
+  return <section className={`panel-section recipient-assignment${recipient ? '' : ' recipient-assignment-closed'}`} aria-label="Private recipient">
+    <h3><Gift size={22} /> Your Secret Santa assignment</h3>
     {notice && <p className="panel-note" role="status">Your assignment changed. Review your updated recipient before buying a gift.</p>}
     {!recipient ? <>
       <p>Open your private assignment to see who you will give a gift to.</p>

@@ -1,6 +1,6 @@
 import { Button } from '../components/Button';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Gift, Heart, Link2, LockKeyhole, Plus, Send, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Gift, LockKeyhole, Plus, Send, X } from 'lucide-react';
 import type { CreateExchangeRequest } from '../../../backend/src/exchanges-contract';
 import { EventStatusBadge, RegistrationBadge } from './Lifecycle';
 import { formatBudget, formatDrawDate, giftNoticeText, type ChatMessage, type Exchange } from './model';
@@ -74,27 +74,6 @@ export function CreateEvent({ onCreate }: { onCreate: (event: CreateExchangeRequ
       {error && <p className="form-error" role="alert">{error}</p>}
       <Button className="button button-primary panel-submit" type="submit" loading={saving} loadingLabel="Saving event"><Plus size={19} /> Create Event</Button>
     </form>
-  );
-}
-
-export function EventDetails({ exchange, onInvite, onWishlist, participants, lifecycle, draw }: { exchange: Exchange; onInvite?: () => void; onWishlist?: () => void; participants?: ReactNode; lifecycle?: ReactNode; draw?: ReactNode }) {
-  return (
-    <div className="panel-stack">
-      <div className="event-badges"><EventStatusBadge status={exchange.status} /><RegistrationBadge state={exchange.registrationState} /></div>
-      <dl className="event-facts">
-        <div><dt>Budget</dt><dd>{formatBudget(exchange.budget)}</dd></div>
-        {!participants && <div><dt>Participants</dt><dd>{exchange.participants}</dd></div>}
-        <div><dt>Draw date</dt><dd>{formatDrawDate(exchange.drawDate)}</dd></div>
-      </dl>
-      {lifecycle}
-      {(onInvite || onWishlist) && <div className="invite-actions">
-        {onInvite && <Button type="button" className="button button-secondary" onClick={onInvite}><Link2 size={18} /> Invite Friends</Button>}
-        {onWishlist && <Button type="button" className="button button-secondary" onClick={onWishlist}><Heart size={18} /> My Wishlist</Button>}
-      </div>}
-      {participants}
-      {draw}
-      {!draw && exchange.status === 'scheduled' && <p className="field-hint">The Secret Santa draw is pending.</p>}
-    </div>
   );
 }
 

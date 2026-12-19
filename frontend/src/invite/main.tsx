@@ -53,7 +53,7 @@ function InvitationContent({ token }: { token?: string }) {
     setJoinError('');
     try {
       const eventId = await joinInvitation(token);
-      window.location.replace(`/dashboard?${new URLSearchParams({ event: eventId })}`);
+      window.location.replace(`/app/event?${new URLSearchParams({ event: eventId })}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not join the event. Try again.';
       if (error instanceof EventsApiError && error.status === 401) setSignedIn(false);

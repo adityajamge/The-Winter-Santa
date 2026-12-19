@@ -1,6 +1,6 @@
 import { Button } from '../components/Button';
 import { useEffect, useState } from 'react';
-import { Users } from 'lucide-react';
+import { Check, Clock3, Crown, Users } from 'lucide-react';
 import type { DropoutAction, Participant, ParticipantRoster } from '../../../backend/src/exchanges-contract';
 import { applyDropout, changeMembership, EventsApiError, loadParticipants, requestWithdrawal } from './events-api';
 import type { Exchange } from './model';
@@ -27,7 +27,7 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
       if (!request.signal.aborted) setLoading(false);
     });
     return () => request.abort();
-  }, [event.id, event.assignmentVersion, refresh]);
+  }, [event.id, event.assignmentVersion, event.participants, event.registrationState, refresh]);
 
   useEffect(() => {
     if (event.status !== 'active' || busy) return;
@@ -115,22 +115,26 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
   const activeDraw = event.status === 'active' && roster?.assignmentVersion !== undefined;
   const canDropout = activeDraw && roster.assignmentVersion === event.assignmentVersion && roster.count > 3 && !loading && !loadError;
   return (
-    <section className="panel-section" aria-label="Participants">
-      <h3><Users size={18} /> Participants{roster ? ` (${roster.count})` : ''}</h3>
+    <section className="panel-section event-participants-card" aria-label="Participants">
+      <header className="event-roster-header">
+        <h3><Users size={21} /> Participants ({roster?.count ?? event.participants})</h3>
+        {roster && !loadError && <span className="event-roster-summary">{roster.readyCount} ready · {roster.pendingCount} pending</span>}
+      </header>
       {loading && <p role="status">Loading participants…</p>}
       {loadError && <><p className="form-error" role="alert">{loadError}</p><Button type="button" className="text-button" loading={loading} loadingLabel="Retrying participants" onClick={reload}>Try again</Button></>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {feedback && <p role="status" className="field-hint">{feedback}</p>}
       {roster && !loadError && (
         <>
-          <p>{roster.readyCount} ready · {roster.pendingCount} pending</p>
-          <ul className="panel-list gift-list" aria-label="Event roster">
+          <ul className="panel-list gift-list event-roster-list" aria-label="Event roster">
             {roster.participants.map((participant) => (
-              <li key={participant.id}>
-                <span><strong>{participant.name}{participant.isYou ? ' (you)' : ''}</strong>
-                  <small>{participant.role === 'organizer' ? 'Organizer' : 'Participant'} · Joined {joinedDate.format(new Date(participant.joinedAt))} · {participant.ready ? 'Ready' : 'Pending'}</small>
+              <li key={participant.id} className={participant.isYou ? 'event-roster-self' : undefined}>
+                <div className="event-roster-avatar" aria-hidden="true">{participant.name.trim().slice(0, 1).toUpperCase() || '?'}</div>
+                <span><strong>{participant.name}{participant.isYou && <em> (you)</em>}</strong>
+                  <small>{participant.role === 'organizer' && <Crown size={13} />} {participant.role === 'organizer' ? 'Organizer' : 'Participant'} · Joined {joinedDate.format(new Date(participant.joinedAt))}</small>
                   {participant.dropoutRequest && <small>Withdrawal requested</small>}
                 </span>
+                <span className={`event-roster-readiness${participant.ready ? ' is-ready' : ''}`}>{participant.ready ? <Check size={16} /> : <Clock3 size={15} />}{participant.ready ? 'Ready' : 'Pending'}</span>
                 {event.isOrganizer && participant.role === 'participant' && canManage && (
                   <Button type="button" className="text-button" onClick={() => void manage(participant, 'remove')} disabled={busy} loading={busyAction?.participantId === participant.id && busyAction.action === 'remove'} loadingLabel={`Removing ${participant.name}`} aria-label={`Remove ${participant.name}`}>Remove</Button>
                 )}

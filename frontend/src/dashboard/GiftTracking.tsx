@@ -19,8 +19,7 @@ function GiftProgressCard({ direction, state, canEdit, disabled, saving, onUpdat
     <div className="gift-tracking-heading"><h3>{direction === 'outgoing' ? <Package size={19} /> : <Gift size={19} />} {direction === 'outgoing' ? 'Outgoing gift' : 'Incoming gift'}</h3>
       <span className={`event-status gift-status-${state.status.toLowerCase()}`}>{formatGiftStatus(state.status)}</span></div>
     <p className="field-hint">{direction === 'outgoing' ? 'Gift for your assigned recipient' : 'Gift from your Secret Santa'}</p>
-    <progress className="gift-tracking-progress" max={3} value={step} aria-label={`${direction} gift progress`} />
-    <ol className="gift-tracking-steps">{giftStatuses.map((status, index) => <li key={status} className={index <= step ? 'gift-step-complete' : ''} aria-current={index === step ? 'step' : undefined}>{formatGiftStatus(status)}</li>)}</ol>
+    <ol className="gift-tracking-steps" aria-label={`${direction} gift progress`}>{giftStatuses.map((status, index) => <li key={status} className={index <= step ? 'gift-step-complete' : ''} aria-current={index === step ? 'step' : undefined}><span className="gift-step-marker" aria-hidden="true">{index < step ? <Check size={15} /> : index + 1}</span>{formatGiftStatus(status)}</li>)}</ol>
     {state.updatedAt && <p className="field-hint">Updated {updatedDate.format(new Date(state.updatedAt))}</p>}
     {state.status === 'RECEIVED' && <p className="gift-tracking-complete"><Check size={17} /> Gift received</p>}
     {canEdit && next && <Button className="button button-primary button-small panel-submit" disabled={disabled} loading={saving} loadingLabel={`Updating ${direction} gift`} onClick={() => onUpdate(direction, next, state.revision)}>
@@ -70,7 +69,7 @@ export function GiftTracking({ event, onChange }: { event: Exchange; onChange: (
     } finally { setSaving(undefined); }
   }
 
-  return <section className="panel-section gift-tracking-panel" aria-label="Gift exchange tracking">
+  return <><section className="panel-section gift-tracking-panel" aria-label="Gift exchange tracking">
     <h3><Truck size={19} /> Gift exchange tracking</h3>
     {loading && <p role="status">Updating gift progress…</p>}
     {error && <><p role="alert" className="form-error">{error}</p><Button className="text-button panel-submit" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh Gift Tracking</Button></>}
@@ -78,14 +77,10 @@ export function GiftTracking({ event, onChange }: { event: Exchange; onChange: (
     {current && <>
       {!current.canEdit && <p className="field-hint">Gift tracking is read-only for this event.</p>}
       {current.warnings.map((warning) => <p className="panel-note" role="status" key={`${warning.direction}:${warning.revision}`}>{giftNoticeText(warning)} Review the previous gift before making further purchases or deliveries.</p>)}
-      <GiftProgressCard direction="outgoing" state={current.outgoing} canEdit={current.canEdit && event.status === 'active'} disabled={loading || Boolean(saving)} saving={saving === 'outgoing'} onUpdate={update} />
-      <GiftProgressCard direction="incoming" state={current.incoming} canEdit={current.canEdit && event.status === 'active'} disabled={loading || Boolean(saving)} saving={saving === 'incoming'} onUpdate={update} />
-      {current.aggregate && <section className="gift-tracking-card" aria-label="Aggregate gift exchange progress">
-        <h3>Event gift progress</h3>
-        <p>{current.aggregate.RECEIVED} of {current.aggregate.total} gifts received</p>
-        <progress className="gift-tracking-progress" max={Math.max(1, current.aggregate.total)} value={current.aggregate.RECEIVED} aria-label="Event gifts received" />
-        <dl className="event-facts gift-aggregate-grid">{giftStatuses.map((status) => <div key={status}><dt>{formatGiftStatus(status)}</dt><dd>{current.aggregate![status]}</dd></div>)}</dl>
-      </section>}
+      <div className="gift-tracking-pair">
+        <GiftProgressCard direction="outgoing" state={current.outgoing} canEdit={current.canEdit && event.status === 'active'} disabled={loading || Boolean(saving)} saving={saving === 'outgoing'} onUpdate={update} />
+        <GiftProgressCard direction="incoming" state={current.incoming} canEdit={current.canEdit && event.status === 'active'} disabled={loading || Boolean(saving)} saving={saving === 'incoming'} onUpdate={update} />
+      </div>
       {current.history.length > 0 && <section className="panel-section" aria-label="Your previous gift history">
         <h3>Previous gift history</h3>
         <ul className="panel-list gift-history-list">{current.history.map((entry) => <li key={`${entry.assignmentVersion}:${entry.direction}`}>
@@ -94,5 +89,11 @@ export function GiftTracking({ event, onChange }: { event: Exchange; onChange: (
         </li>)}</ul>
       </section>}
     </>}
-  </section>;
+  </section>
+  {current?.aggregate && <section className="panel-section gift-aggregate-card" aria-label="Aggregate gift exchange progress">
+    <div className="gift-tracking-heading"><h3><Gift size={21} /> Event gift progress</h3><p>{current.aggregate.RECEIVED} of {current.aggregate.total} gifts received</p></div>
+    <dl className="event-facts gift-aggregate-grid">{giftStatuses.map((status) => <div key={status} className={`gift-status-${status.toLowerCase()}`}><dt>{formatGiftStatus(status)}</dt><dd>{current.aggregate![status]}</dd></div>)}</dl>
+    <progress className="gift-tracking-progress" max={Math.max(1, current.aggregate.total)} value={current.aggregate.RECEIVED} aria-label="Event gifts received" />
+  </section>}
+  </>;
 }
