@@ -50,7 +50,7 @@
 .event-dashboard .event-roster-area > .event-participants-card { position: absolute; inset: 0; min-height: 0; overflow: hidden; padding: 14px 16px; gap: 8px; }
 .event-roster-header, .event-roster-note { flex-shrink: 0; }
 .event-roster-scroll { display: grid; gap: 9px; align-content: start; min-width: 0; min-height: 0; }
-.event-roster-area .event-roster-scroll { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #b6c2d7 transparent; padding: 2px 3px 2px 0; }
+.event-roster-area .event-roster-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #b6c2d7 transparent; padding: 2px 3px 2px 0; }
 .event-roster-area .event-roster-scroll:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .event-roster-note { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 10px; background: #edf2fc; }
 .event-roster-note svg { flex-shrink: 0; color: #344965; }
@@ -64,8 +64,8 @@
 .event-roster-self .event-roster-avatar { background: #b77e31; }
 .event-roster-list strong { font-size: 15px; overflow-wrap: anywhere; }
 .event-roster-list em { font-style: normal; color: var(--berry); }
-.event-roster-list small { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 12px; margin-top: 2px; }
-.event-roster-list small svg { color: #b17b20; }
+.event-roster-list small { display: block; font-size: 12px; margin-top: 2px; }
+.event-roster-list small svg { display: inline; vertical-align: -2px; margin-right: 3px; color: #b17b20; }
 .event-roster-readiness { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; color: #825a18; white-space: nowrap; }
 .event-roster-readiness.is-ready { color: #087537; }
 .event-roster-actions { display: flex; align-items: center; justify-content: flex-end; }
@@ -80,9 +80,8 @@
 .event-roster-menu-item.event-roster-connect { color: var(--ink); }
 .event-roster-menu-item.event-roster-connect:not(:disabled):hover { background: #e9eef8; }
 .event-dashboard .event-roster-connection-state { display: flex; align-items: center; gap: 7px; padding: 8px 10px; color: #3d587a; font-size: 13px; font-weight: 650; }
-.event-dashboard .recipient-assignment-closed { position: relative; overflow: hidden; background: url('../assets/wishlist-empty-gift.png') right -5px bottom -10px / auto 100% no-repeat, linear-gradient(145deg, #fff, #eff2fb); }
-.recipient-assignment-closed > * { max-width: 73%; }
-.recipient-assignment-closed > .button { min-width: min(220px, 73%); }
+.event-dashboard .recipient-assignment-closed { position: relative; overflow: hidden; min-height: 132px; background: url('../assets/wishlist-empty-gift.png') right 12px center / auto min(104px, 82%) no-repeat, linear-gradient(145deg, #fff, #eff2fb); }
+.recipient-assignment-closed > .recipient-assignment-heading, .recipient-assignment-closed > p { margin-right: 124px; }
 .recipient-assignment-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; }
 .event-dashboard .recipient-assignment-heading h3 { font-size: clamp(17px, 1.28vw, 21px); line-height: 1.25; }
 .recipient-revealed-badge { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; background: #e0f2e6; color: #136a31; font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -143,11 +142,16 @@
   .recipient-preference-grid { grid-template-columns: 1fr; gap: 8px; }
   .recipient-reveal-actions .button { flex: 1 1 100%; }
 }
-.event-chat-card h3 small { color: var(--berry); font-size: .72em; font-weight: 600; }
+.event-chat-card h3 small { color: var(--berry); font-size: .72em; font-weight: 600; white-space: nowrap; }
+.event-dashboard .panel-section h3 > span { min-width: 0; }
+.event-dashboard-title h1 { text-shadow: 0 1px 0 #ffffffb8, 0 0 16px #ffffffd9; }
 .event-coming-soon { background: #f3e6ec; color: #854054; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .event-chat-options, .gift-tracking-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .event-chat-option { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; padding: 10px; border-radius: 13px; border: 1px solid #f2d1da; color: var(--ink); background: #fcebf0; }
 .event-chat-option:nth-child(2) { border-color: #e9d8f4; background: #f0e7f8; }
+.event-chat-options-single { grid-template-columns: 1fr; }
+.event-chat-option.event-chat-group { border-color: #dbe3f3; background: #edf1fb; }
+.event-chat-group .event-chat-icon { color: var(--berry); }
 .event-chat-option:hover:not(:disabled) { filter: saturate(1.2); }
 .event-chat-option:disabled { cursor: default; opacity: .75; }
 .event-chat-option > span:nth-child(2) { flex: 1; min-width: 0; }
@@ -160,7 +164,7 @@
 .event-dashboard .gift-tracking-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; border-radius: 15px; background: #fbfcff; box-shadow: 0 4px 10px #293d5d0d; }
 .event-dashboard .gift-tracking-card .button { width: 100%; margin-top: auto; min-height: 38px; font-size: 13px; }
 .event-dashboard .gift-tracking-steps { gap: 0; padding: 5px 0; }
-.event-dashboard .gift-tracking-steps li { position: relative; display: grid; place-items: center; align-content: start; gap: 6px; text-align: center; font-size: 11px; }
+.event-dashboard .gift-tracking-steps li { position: relative; display: grid; place-items: center; align-content: start; gap: 6px; text-align: center; font-size: 11px; overflow-wrap: normal; word-break: keep-all; }
 .gift-step-marker { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #c9d3e4; border-radius: 50%; background: #f8faff; color: #51627b; font-weight: 700; z-index: 1; }
 .gift-tracking-steps li + li::before { content: ''; position: absolute; width: 100%; height: 2px; background: #dce3ed; top: 13px; right: 50%; }
 .gift-tracking-steps .gift-step-complete .gift-step-marker { color: white; background: #198744; border-color: #198744; }
@@ -188,35 +192,44 @@
   .event-tracking-tab { grid-template-columns: 1fr; }
 }
 @media (max-width: 970px) {
-  .event-dashboard-grid, .event-dashboard-grid:has(.recipient-assignment-revealed) { grid-template-columns: 1fr; grid-template-areas: 'roster' 'main' 'tracking' 'summary'; }
-  .event-overview-left, .event-overview-right { display: contents; }
-  .event-roster-area { grid-area: roster; min-height: 0; }
-  .event-overview-main { grid-area: main; }
-  .event-dashboard-grid .gift-tracking-panel { grid-area: tracking; }
-  .event-dashboard-grid .gift-aggregate-card { grid-area: summary; }
-  .event-dashboard .event-roster-area > .event-participants-card { position: static; max-height: 360px; }
-  .event-dashboard .event-dashboard-grid:has(.recipient-assignment-revealed) .event-roster-area > .event-participants-card { max-height: 360px; }
-  .gift-tracking-pair, .event-chat-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Most useful first: assignment, gift progress and chat come before the roster, which has its own tab. */
+  .event-dashboard-grid, .event-dashboard-grid:has(.recipient-assignment-revealed) { display: flex; flex-direction: column; gap: 13px; }
+  .event-overview-left, .event-overview-right, .event-overview-main { display: contents; }
+  .event-assignment-area { order: 1; }
+  .event-dashboard-grid .gift-tracking-panel { order: 2; }
+  .event-dashboard-grid .event-chat-card { order: 3; }
+  .event-dashboard-grid .gift-aggregate-card { order: 4; }
+  .event-dashboard-grid .event-roster-area { order: 5; flex: 0 0 auto; min-height: 0; }
+  .event-dashboard-grid.is-pregame .event-roster-area { order: 2; }
+  .event-dashboard-grid.is-pregame .gift-tracking-panel { order: 4; }
+  .event-dashboard .event-roster-area > .event-participants-card, .event-dashboard .event-dashboard-grid:has(.recipient-assignment-revealed) .event-roster-area > .event-participants-card { position: static; max-height: none; }
+  .gift-tracking-pair { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .event-chat-options { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
   .event-settings-content { grid-template-columns: 1fr; }
   .event-dashboard-facts dl { flex-basis: 100%; }
+  .event-dashboard-tabs { flex-wrap: nowrap; position: sticky; top: 0; z-index: 6; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 8px var(--gutter); margin-inline: calc(var(--gutter) * -1); background: color-mix(in srgb, #edf1fb 93%, transparent); backdrop-filter: blur(8px); }
+  .event-dashboard-tabs::-webkit-scrollbar { display: none; }
+  .event-dashboard-tab { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (max-width: 600px) {
-  .event-dashboard { gap: 13px; padding-bottom: 25px; }
+  .event-dashboard { gap: 11px; padding-bottom: 25px; }
   .event-breadcrumb { font-size: 13px; }
-  .event-dashboard-header { gap: 13px; align-items: flex-start; }
-  .event-dashboard-title h1 { font-size: 30px; }
-  .event-dashboard-art { width: 77px; border-radius: 14px; }
-  .event-dashboard-facts { padding: 12px; gap: 10px; border-radius: 17px; }
-  .event-dashboard-facts dl > div { flex-direction: column; align-items: flex-start; gap: 5px; padding-inline: 9px; }
-  .event-fact-icon { height: 33px; width: 33px; }
-  .event-fact-icon svg { width: 18px; }
+  .event-dashboard-header { gap: 12px; align-items: center; }
+  .event-dashboard-identity { gap: 7px; }
+  .event-dashboard-title { gap: 8px 12px; }
+  .event-dashboard-title h1 { font-size: 25px; }
+  .event-dashboard-art { width: 64px; border-radius: 13px; }
+  .event-title-management .button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+  .event-dashboard-facts { padding: 9px 11px; gap: 8px; border-radius: 16px; }
+  .event-dashboard-facts dl > div { flex-direction: column; align-items: flex-start; gap: 1px; padding-inline: 10px; }
+  .event-dashboard-facts dl > div:first-child { padding-left: 2px; }
+  .event-fact-icon { display: none; }
   .event-dashboard-facts dt { font-size: 11px; }
   .event-dashboard-facts dd { font-size: 16px; }
   .event-fact-actions { width: 100%; }
-  .event-fact-actions .button { font-size: 13px; padding-inline: 12px; }
-  .event-dashboard-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .event-dashboard-tab { font-size: 13px; min-height: 42px; padding: 8px; gap: 6px; }
-  .event-dashboard-tab svg { width: 18px; }
+  .event-fact-actions .button { flex: 1 1 0; justify-content: center; min-height: 38px; font-size: 13px; padding-inline: 10px; }
+  .event-dashboard-tab { font-size: 13px; min-height: 40px; padding: 7px 13px; gap: 6px; }
+  .event-dashboard-tab svg { width: 17px; }
   .event-dashboard .panel-section { padding: 13px; border-radius: 16px; }
   .event-roster-summary { font-size: 11px; }
   .event-dashboard .event-roster-list li { grid-template-columns: 31px minmax(0, 1fr) auto; gap: 6px; padding: 7px; }
@@ -227,10 +240,14 @@
   .event-roster-list small { font-size: 11px; }
   .event-roster-readiness { font-size: 11px; gap: 2px; }
   .event-roster-readiness svg { width: 13px; }
-  .event-chat-options, .gift-tracking-pair { grid-template-columns: 1fr; }
-  .event-dashboard .recipient-assignment-closed { background-size: auto 78%, auto; background-position: right -10px bottom -10px, center; }
-  .recipient-assignment-closed > * { max-width: 79%; }
-  .recipient-assignment-closed > .button { min-width: 0; }
+  .event-chat-options, .gift-tracking-pair { grid-template-columns: 1fr; gap: 8px; }
+  .event-chat-option { padding: 8px 10px; }
+  .event-chat-option small { display: none; }
+  .event-chat-card .event-card-heading { gap: 2px 8px; }
+  .event-dashboard .recipient-assignment-closed { min-height: 120px; background-position: right 8px center; background-size: auto min(88px, 78%), auto; }
+  .recipient-assignment-closed > .recipient-assignment-heading, .recipient-assignment-closed > p { margin-right: 98px; }
+  .event-dashboard .recipient-assignment-closed > .button { justify-self: stretch; }
   .event-dashboard-grid .event-overview-main .recipient-assignment-revealed { padding: 13px; gap: 12px; }
+  .event-dashboard .gift-tracking-card { padding: 10px; gap: 7px; }
   .event-dashboard .gift-aggregate-grid dt { font-size: 11px; }
 }
