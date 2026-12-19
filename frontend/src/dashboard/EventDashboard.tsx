@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Activity, ArrowRight, CalendarDays, ChevronRight, Gift, House, Link2, LockKeyhole, MessageSquare, Settings, Truck, Users, Wallet } from 'lucide-react';
 import type { RecipientDetails } from '../../../backend/src/exchanges-contract';
 import { Button, ButtonLink } from '../components/Button';
@@ -95,7 +95,26 @@ export function EventDashboard({ event, signedIn, onBack, onInvite, onWishlist, 
   const participants = signedIn ? <Participants key={event.status} event={event} onChange={onChange} onLeave={onLeave} onRebalanced={onUpdate} /> : <section className="panel-section event-participants-card"><h3><Users size={21} /> Participants ({event.participants})</h3><p>Sign in to manage your event participants.</p></section>;
   const lifecycle = <LifecycleActions event={event} onUpdate={onUpdate} onRefresh={onChange} />;
   const drawControls = <DrawControls event={event} onManageExclusions={manageExclusions} onDraw={onUpdate} onRefresh={onChange} />;
-  const tracking = signedIn && drawn ? <GiftTracking event={event} onChange={onChange} /> : <section className="panel-section gift-tracking-panel"><h3><Truck size={21} /> Gift exchange tracking</h3><p>{event.status === 'cancelled' ? 'This exchange was cancelled.' : drawn ? 'Sign in to view your private gift progress.' : 'Gift tracking becomes available after the Secret Santa draw.'}</p></section>;
+  const unavailableTracking = <section className="panel-section gift-tracking-panel"><h3><Truck size={21} /> Gift exchange tracking</h3><p>{event.status === 'cancelled' ? 'This exchange was cancelled.' : drawn ? 'Sign in to view your private gift progress.' : 'Gift tracking becomes available after the Secret Santa draw.'}</p></section>;
+
+  function renderOverview(tracking: ReactNode, aggregate?: ReactNode) {
+    return <div className="event-dashboard-grid">
+      <div className="event-overview-left">
+        <div className="event-roster-area">{participants}</div>
+        {aggregate}
+      </div>
+      <div className="event-overview-right">
+        <div className="event-overview-main">
+          <div className="event-assignment-area">
+            {signedIn && drawn ? <RecipientReveal event={event} onGiftIdeas={onGiftIdeas} /> : <section className="panel-section recipient-assignment recipient-assignment-closed"><h3><Gift size={22} /> Your Secret Santa assignment</h3><p>{event.status === 'cancelled' ? 'This event was cancelled.' : drawn ? 'Sign in to view your private recipient.' : 'Your private recipient will be available after the draw.'}</p>{canDraw && <Button className="button button-secondary button-small" onClick={() => openTab('settings')}>Manage Draw <ArrowRight size={17} /></Button>}</section>}
+            {canDraw && <><section className="panel-section"><h3><LockKeyhole size={20} /> Registration</h3>{lifecycle}</section>{drawControls}</>}
+          </div>
+          <ChatPreview onOpen={() => openTab('chat')} />
+        </div>
+        {tracking}
+      </div>
+    </div>;
+  }
 
   return <section className="event-dashboard content-width" aria-labelledby="event-heading">
     <EventBreadcrumb name={event.name} onBack={onBack} />
@@ -123,17 +142,9 @@ export function EventDashboard({ event, signedIn, onBack, onInvite, onWishlist, 
       {tabs.map(({ id, label, icon: Icon }) => <Button key={id} className={`event-dashboard-tab${tab === id ? ' is-active' : ''}`} aria-pressed={tab === id} onClick={() => openTab(id)}><Icon size={21} /> <span>{label}{id === 'participants' ? ` (${event.participants})` : ''}</span></Button>)}
     </nav>
 
-    {tab === 'overview' && <div className="event-dashboard-grid">
-      {participants}
-      <div className="event-assignment-area">
-        {signedIn && drawn ? <RecipientReveal event={event} onGiftIdeas={onGiftIdeas} /> : <section className="panel-section recipient-assignment recipient-assignment-closed"><h3><Gift size={22} /> Your Secret Santa assignment</h3><p>{event.status === 'cancelled' ? 'This event was cancelled.' : drawn ? 'Sign in to view your private recipient.' : 'Your private recipient will be available after the draw.'}</p>{canDraw && <Button className="button button-secondary button-small" onClick={() => openTab('settings')}>Manage Draw <ArrowRight size={17} /></Button>}</section>}
-        {canDraw && <><section className="panel-section"><h3><LockKeyhole size={20} /> Registration</h3>{lifecycle}</section>{drawControls}</>}
-      </div>
-      <ChatPreview onOpen={() => openTab('chat')} />
-      {tracking}
-    </div>}
+    {tab === 'overview' && (signedIn && drawn ? <GiftTracking event={event} onChange={onChange} renderLayout={renderOverview} /> : renderOverview(unavailableTracking))}
     {tab === 'participants' && <div className="event-dashboard-tab-content">{participants}</div>}
-    {tab === 'tracking' && <div className="event-dashboard-tab-content event-tracking-tab">{tracking}</div>}
+    {tab === 'tracking' && <div className="event-dashboard-tab-content event-tracking-tab">{signedIn && drawn ? <GiftTracking event={event} onChange={onChange} /> : unavailableTracking}</div>}
     {tab === 'chat' && <div className="event-dashboard-tab-content"><ChatPreview /></div>}
     {tab === 'activity' && <div className="event-dashboard-tab-content"><EventActivity event={event} /></div>}
     {tab === 'settings' && <div className="event-dashboard-tab-content event-settings-content">

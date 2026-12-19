@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Gift, Package, Truck } from 'lucide-react';
 import { giftStatuses, type GiftDirection, type GiftProgress, type GiftState, type GiftStatusUpdate } from '../../../backend/src/exchanges-contract';
 import { Button } from '../components/Button';
@@ -28,7 +28,7 @@ function GiftProgressCard({ direction, state, canEdit, disabled, saving, onUpdat
   </section>;
 }
 
-export function GiftTracking({ event, onChange }: { event: Exchange; onChange: () => void }) {
+export function GiftTracking({ event, onChange, renderLayout }: { event: Exchange; onChange: () => void; renderLayout?: (tracking: ReactNode, aggregate: ReactNode) => ReactNode }) {
   const [progress, setProgress] = useState<GiftProgress>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<GiftDirection>();
@@ -69,7 +69,7 @@ export function GiftTracking({ event, onChange }: { event: Exchange; onChange: (
     } finally { setSaving(undefined); }
   }
 
-  return <><section className="panel-section gift-tracking-panel" aria-label="Gift exchange tracking">
+  const tracking = <section className="panel-section gift-tracking-panel" aria-label="Gift exchange tracking">
     <h3><Truck size={19} /> Gift exchange tracking</h3>
     {loading && <p role="status">Updating gift progress…</p>}
     {error && <><p role="alert" className="form-error">{error}</p><Button className="text-button panel-submit" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh Gift Tracking</Button></>}
@@ -89,11 +89,11 @@ export function GiftTracking({ event, onChange }: { event: Exchange; onChange: (
         </li>)}</ul>
       </section>}
     </>}
-  </section>
-  {current?.aggregate && <section className="panel-section gift-aggregate-card" aria-label="Aggregate gift exchange progress">
+  </section>;
+  const aggregate = current?.aggregate && <section className="panel-section gift-aggregate-card" aria-label="Aggregate gift exchange progress">
     <div className="gift-tracking-heading"><h3><Gift size={21} /> Event gift progress</h3><p>{current.aggregate.RECEIVED} of {current.aggregate.total} gifts received</p></div>
     <dl className="event-facts gift-aggregate-grid">{giftStatuses.map((status) => <div key={status} className={`gift-status-${status.toLowerCase()}`}><dt>{formatGiftStatus(status)}</dt><dd>{current.aggregate![status]}</dd></div>)}</dl>
     <progress className="gift-tracking-progress" max={Math.max(1, current.aggregate.total)} value={current.aggregate.RECEIVED} aria-label="Event gifts received" />
-  </section>}
-  </>;
+  </section>;
+  return renderLayout ? renderLayout(tracking, aggregate) : <>{tracking}{aggregate}</>;
 }

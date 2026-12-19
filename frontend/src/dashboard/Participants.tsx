@@ -1,11 +1,70 @@
 import { Button } from '../components/Button';
-import { useEffect, useState } from 'react';
-import { Check, Clock3, Crown, Users } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Check, Clock3, Crown, EllipsisVertical, Info, Shuffle, UserRoundCheck, UserRoundMinus, Users } from 'lucide-react';
 import type { DropoutAction, Participant, ParticipantRoster } from '../../../backend/src/exchanges-contract';
 import { applyDropout, changeMembership, EventsApiError, loadParticipants, requestWithdrawal } from './events-api';
 import type { Exchange } from './model';
 
 const joinedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+function ParticipantActions({ participant, busy, updating, onRemove, onRebalance, rebalanceDisabled, minimumReached }: {
+  participant: Participant; busy: boolean; updating: boolean; onRemove?: () => void; onRebalance?: () => void; rebalanceDisabled: boolean; minimumReached: boolean;
+}) {
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  function close() {
+    if (menu.current?.matches(':popover-open')) menu.current.hidePopover();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    // Close on scrolling or resizing so the menu never detaches from its participant.
+    function dismissOnScroll(event: Event) {
+      if (event.target instanceof Node && menu.current?.contains(event.target)) return;
+      close();
+    }
+    window.addEventListener('scroll', dismissOnScroll, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', dismissOnScroll, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  function placeMenu() {
+    const button = trigger.current;
+    const popover = menu.current;
+    if (!button || !popover) return;
+    const anchor = button.getBoundingClientRect();
+    const { width, height } = popover.getBoundingClientRect();
+    const top = anchor.bottom + 6 + height <= window.innerHeight - 8 ? anchor.bottom + 6 : Math.max(8, anchor.top - height - 6);
+    popover.style.top = `${top}px`;
+    popover.style.left = `${Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8))}px`;
+  }
+
+  function choose(action: () => void) {
+    close();
+    action();
+  }
+
+  return <div className="event-roster-actions">
+    <Button ref={trigger} className="event-roster-menu-trigger" popoverTarget={menuId} aria-label={`Actions for ${participant.name}`} aria-expanded={open} aria-controls={menuId} title="Participant actions" disabled={busy} loading={updating} loadingLabel="Updating participant"><EllipsisVertical size={21} aria-hidden="true" /></Button>
+    <div ref={menu} id={menuId} popover="auto" className="event-roster-menu" role="group" aria-label={`Actions for ${participant.name}`} onToggle={(toggle) => {
+      const isOpen = toggle.newState === 'open';
+      setOpen(isOpen);
+      if (isOpen) placeMenu();
+    }}>
+      {onRemove && <Button className="event-roster-menu-item" disabled={busy || !participant.version} onClick={() => choose(onRemove)}><UserRoundMinus size={18} aria-hidden="true" /> Remove participant</Button>}
+      {onRebalance && <>
+        <Button className="event-roster-menu-item" disabled={busy || rebalanceDisabled || !participant.version} onClick={() => choose(onRebalance)}>{participant.dropoutRequest ? <UserRoundCheck size={18} aria-hidden="true" /> : <Shuffle size={18} aria-hidden="true" />}{participant.dropoutRequest ? 'Approve withdrawal' : 'Remove & rebalance'}</Button>
+        <p className="event-roster-menu-hint">{minimumReached ? 'At least three participants must remain in this event.' : 'Assignments will be repaired privately.'}</p>
+      </>}
+    </div>
+  </div>;
+}
 
 export function Participants({ event, onChange, onLeave, onRebalanced }: { event: Exchange; onChange: () => void; onLeave: () => void; onRebalanced: (event: Exchange) => void }) {
   const [roster, setRoster] = useState<ParticipantRoster>();
@@ -120,6 +179,7 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
         <h3><Users size={21} /> Participants ({roster?.count ?? event.participants})</h3>
         {roster && !loadError && <span className="event-roster-summary">{roster.readyCount} ready · {roster.pendingCount} pending</span>}
       </header>
+      <div className="event-roster-scroll" role="region" aria-label="Participant list" tabIndex={0}>
       {loading && <p role="status">Loading participants…</p>}
       {loadError && <><p className="form-error" role="alert">{loadError}</p><Button type="button" className="text-button" loading={loading} loadingLabel="Retrying participants" onClick={reload}>Try again</Button></>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
@@ -135,19 +195,15 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
                   {participant.dropoutRequest && <small>Withdrawal requested</small>}
                 </span>
                 <span className={`event-roster-readiness${participant.ready ? ' is-ready' : ''}`}>{participant.ready ? <Check size={16} /> : <Clock3 size={15} />}{participant.ready ? 'Ready' : 'Pending'}</span>
-                {event.isOrganizer && participant.role === 'participant' && canManage && (
-                  <Button type="button" className="text-button" onClick={() => void manage(participant, 'remove')} disabled={busy} loading={busyAction?.participantId === participant.id && busyAction.action === 'remove'} loadingLabel={`Removing ${participant.name}`} aria-label={`Remove ${participant.name}`}>Remove</Button>
-                )}
-                {event.isOrganizer && participant.role === 'participant' && activeDraw && (
-                  <Button className="text-button" disabled={busy || !canDropout} loading={busyAction?.participantId === participant.id && (busyAction.action === 'approve-dropout' || busyAction.action === 'remove-dropout')} loadingLabel="Rebalancing assignments"
-                    aria-label={`${participant.dropoutRequest ? 'Approve withdrawal for' : 'Remove and rebalance for'} ${participant.name}`}
-                    onClick={() => void rebalance(participant, participant.dropoutRequest ? 'approve' : 'remove')}>{participant.dropoutRequest ? 'Approve Withdrawal' : 'Remove & Rebalance'}</Button>
-                )}
+                {event.isOrganizer && participant.role === 'participant' && (canManage || activeDraw) && <ParticipantActions
+                  participant={participant} busy={busy} updating={busyAction?.participantId === participant.id}
+                  onRemove={canManage ? () => void manage(participant, 'remove') : undefined}
+                  onRebalance={activeDraw ? () => void rebalance(participant, participant.dropoutRequest ? 'approve' : 'remove') : undefined}
+                  rebalanceDisabled={!canDropout} minimumReached={roster.count <= 3} />}
               </li>
             ))}
           </ul>
           {canManage && self && <Button type="button" className="text-button" onClick={() => void manage(self, 'leave')} disabled={busy} loading={busyAction?.action === 'leave'} loadingLabel="Leaving event">Leave Event</Button>}
-          {activeDraw && roster.count <= 3 && <p className="field-hint">At least three participants must remain in this event.</p>}
           {activeDraw && self && !self.dropoutRequest && <Button className="text-button panel-submit" onClick={() => void requestDropout(self)} disabled={busy || !canDropout} loading={busyAction?.action === 'request-dropout'} loadingLabel="Requesting withdrawal">Request Withdrawal</Button>}
           {canManage && roster.removed.length > 0 && (
             <div className="panel-section">
@@ -164,6 +220,8 @@ export function Participants({ event, onChange, onLeave, onRebalanced }: { event
           )}
         </>
       )}
+      </div>
+      {activeDraw && roster && !loadError && roster.count <= 3 && <p className="event-roster-note"><Info size={16} /> At least three participants must remain in this event.</p>}
     </section>
   );
 }
