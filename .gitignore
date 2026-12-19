@@ -6,4 +6,6 @@ dist/
 !.env.example
 /.amplify/
 /amplify_outputs.json
+/.aws/
+/.secrets/
 /cdk.out/
