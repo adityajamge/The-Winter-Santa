@@ -3,7 +3,7 @@ import { fetchAuthSession } from 'aws-amplify/auth';
 import { eventsApiName, eventsPath, invitationJoinPath, invitationPreviewPath, type ChatChannel, type CreateExchangeRequest, type DropoutAction, type DropoutGiftConfirmation, type DropoutRequest, type EventChat, type ExclusionRule, type GiftProgress, type GiftStatusUpdate, type Invitation, type InvitationPreview, type LifecycleAction, type ParticipantRoster, type RecipientDetails, type SavedExchange, type SendChatMessage, type SentChatMessage, type WishlistDraft, type WishlistView } from '../../../backend/src/exchanges-contract';
 import { eventArtwork, type Exchange } from './model';
 import { giftConciergePath, type GiftRequest, type GiftResponse } from '../../../backend/src/concierge-contract';
-import { messagesPath, type DirectConversation, type DirectMessage, type DirectThread, type SendDirectMessage } from '../../../backend/src/direct-messages-contract';
+import { messagesPath, type DirectConversation, type DirectInvite, type DirectMessage, type DirectThread, type InviteAction, type SendDirectMessage } from '../../../backend/src/direct-messages-contract';
 import { connectionDiscoverPath, connectionSearchPath, connectionsPath, type Connection, type ConnectionUpdate } from '../../../backend/src/connections-contract';
 
 export class EventsApiError extends Error {
@@ -143,6 +143,16 @@ export async function loadDirectThread(friendId: string, signal: AbortSignal, be
 export async function sendDirectMessage(friendId: string, input: SendDirectMessage): Promise<DirectMessage> {
   const { message } = await requestEvents<{ message: DirectMessage }>(`${messagesPath}/${encodeURIComponent(friendId)}`, { method: 'POST', body: JSON.stringify(input) });
   return message;
+}
+
+export async function sendFriendInvite(friendId: string, eventId: string): Promise<DirectMessage> {
+  const { message } = await requestEvents<{ message: DirectMessage }>(`${messagesPath}/${encodeURIComponent(friendId)}/invites`, { method: 'POST', body: JSON.stringify({ eventId }) });
+  return message;
+}
+
+export async function respondToFriendInvite(friendId: string, inviteId: string, action: InviteAction): Promise<DirectInvite> {
+  const { invite } = await requestEvents<{ invite: DirectInvite }>(`${messagesPath}/${encodeURIComponent(friendId)}/invites/${encodeURIComponent(inviteId)}`, { method: 'POST', body: JSON.stringify({ action }) });
+  return invite;
 }
 
 export async function markDirectRead(friendId: string, readThrough: string): Promise<void> {

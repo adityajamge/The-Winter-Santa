@@ -17,3 +17,24 @@
 @media (max-width: 760px) {
   .messages-layout .messages-sidebar-header { padding: 13px 13px 10px; }
 }
+
+/* Event invitation shown as a chat message */
+.event-chat-bubble.dm-invite-bubble { width: min(100%, 330px); max-width: 100%; padding: 8px; border: 1px solid #f0d3da; background: linear-gradient(150deg, #fff6f7, #fdeaee); color: var(--ink); }
+.chat-message-own .event-chat-bubble.dm-invite-bubble { background: linear-gradient(150deg, #fff6f7, #fdeaee); color: var(--ink); }
+.dm-invite { display: grid; gap: 8px; padding: 6px; }
+.dm-invite-badge { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 10px; border-radius: 999px; background: #b60b23; color: #fff; font-size: 12px; font-weight: 700; }
+.dm-invite-name { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.dm-invite-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.dm-invite-facts > div { min-width: 0; padding: 8px 10px; border-radius: 10px; background: #ffffffb8; }
+.dm-invite-facts dt { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.dm-invite-facts dt svg { color: #ac1022; flex-shrink: 0; }
+.dm-invite-facts dd { margin-top: 2px; font-size: 15px; font-weight: 750; overflow-wrap: anywhere; }
+.dm-invite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dm-invite-actions .button { flex: 1 1 110px; justify-content: center; }
+.dm-invite-status { font-size: 13px; font-weight: 650; color: #344965; }
+.event-chat-bubble .dm-invite-status { font-size: 13px; }
+.dm-invite-accepted { color: #17653e; }
+.dm-invite-declined, .dm-invite-unavailable { color: #8a5a18; }
+.dm-invite-view { justify-self: start; }
+.event-chat-bubble .dm-invite-error { color: #9d1026; font-size: 13px; }
+.dm-invite-bubble time { color: var(--muted); }

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, Info, MessageSquare, Search, Send, Smile, UserRoundPlus, Users } from 'lucide-react';
-import { directMessageLimits, type DirectConversation, type DirectMessage, type DirectThread, type SendDirectMessage } from '../../../backend/src/direct-messages-contract';
+import { ArrowLeft, CalendarDays, Check, Gift, Info, MessageSquare, Search, Send, Smile, UserRoundPlus, Users, Wallet, X } from 'lucide-react';
+import { directMessageLimits, type DirectConversation, type DirectInvite, type DirectMessage, type DirectThread, type InviteAction, type SendDirectMessage } from '../../../backend/src/direct-messages-contract';
 import { Button } from '../components/Button';
-import { EventsApiError, loadConversations, loadDirectThread, markDirectRead, sendDirectMessage } from './events-api';
+import { EventsApiError, loadConversations, loadDirectThread, markDirectRead, respondToFriendInvite, sendDirectMessage } from './events-api';
 import { EventStatusBadge } from './Lifecycle';
-import type { Exchange } from './model';
+import { formatBudget, formatDrawDate, type Exchange } from './model';
 import './event-chat.css';
 import './messages.css';
 
@@ -48,6 +48,30 @@ function matchesFilter(person: { name: string; handle?: string }, filter: string
   return !text || person.name.toLowerCase().includes(text) || Boolean(person.handle?.toLowerCase().includes(text));
 }
 
+function InviteCard({ invite, isYou, friendName, busy, error, onRespond, onView }: {
+  invite: DirectInvite; isYou: boolean; friendName: string; busy?: InviteAction; error?: string;
+  onRespond: (action: InviteAction) => void; onView: (eventId: string) => void;
+}) {
+  const status = invite.status === 'accepted' ? (isYou ? `${friendName} joined this event` : 'You joined this event')
+    : invite.status === 'declined' ? (isYou ? `${friendName} declined` : 'You declined this invitation')
+      : invite.status === 'unavailable' ? 'This event is no longer accepting participants'
+        : isYou ? `Waiting for ${friendName} to reply` : '';
+  return <div className="dm-invite">
+    <span className="dm-invite-badge"><Gift size={15} aria-hidden="true" /> Event invitation</span>
+    <strong className="dm-invite-name">{invite.eventName}</strong>
+    <dl className="dm-invite-facts">
+      <div><dt><Wallet size={14} aria-hidden="true" /> Budget</dt><dd>{formatBudget(invite.budget)}</dd></div>
+      <div><dt><CalendarDays size={14} aria-hidden="true" /> Draw date</dt><dd>{formatDrawDate(invite.drawDate)}</dd></div>
+    </dl>
+    {invite.canRespond ? <div className="dm-invite-actions">
+      <Button className="button button-primary button-small" loading={busy === 'accept'} loadingLabel="Accepting invitation" disabled={Boolean(busy)} onClick={() => onRespond('accept')}><Check size={16} aria-hidden="true" /> Accept</Button>
+      <Button className="button button-secondary button-small" loading={busy === 'decline'} loadingLabel="Declining invitation" disabled={Boolean(busy)} onClick={() => onRespond('decline')}><X size={16} aria-hidden="true" /> Decline</Button>
+    </div> : <p className={`dm-invite-status dm-invite-${invite.status}`}>{status}</p>}
+    {invite.eventId && invite.status !== 'declined' && <Button className="button button-secondary button-small dm-invite-view" onClick={() => onView(invite.eventId!)}>View event</Button>}
+    {error && <p className="dm-invite-error" role="alert">{error}</p>}
+  </div>;
+}
+
 type MessagesProps = {
   signedIn: boolean;
   events: Exchange[];
@@ -55,10 +79,12 @@ type MessagesProps = {
   selectedId?: string;
   onSelect: (friendId: string) => void;
   onOpenEvent: (eventId: string) => void;
+  onViewEvent: (eventId: string) => void;
+  onInviteAccepted: () => void;
   onOpenConnections: () => void;
 };
 
-export function MessagesPage({ signedIn, events, eventsLoaded, selectedId, onSelect, onOpenEvent, onOpenConnections }: MessagesProps) {
+export function MessagesPage({ signedIn, events, eventsLoaded, selectedId, onSelect, onOpenEvent, onViewEvent, onInviteAccepted, onOpenConnections }: MessagesProps) {
   const [tab, setTab] = useState<MessagesTab>('friends');
   const [conversations, setConversations] = useState<DirectConversation[]>();
   const [listError, setListError] = useState('');
@@ -75,6 +101,8 @@ export function MessagesPage({ signedIn, events, eventsLoaded, selectedId, onSel
   const [infoOpen, setInfoOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(Boolean(selectedId));
+  const [inviteBusy, setInviteBusy] = useState<{ id: string; action: InviteAction }>();
+  const [inviteErrors, setInviteErrors] = useState<Record<string, string>>({});
   const [, setReadTick] = useState(0);
   const pending = useRef(false);
   const requestRef = useRef<{ friendId: string; input: SendDirectMessage } | undefined>(undefined);
@@ -204,6 +232,21 @@ export function MessagesPage({ signedIn, events, eventsLoaded, selectedId, onSel
     } finally { pending.current = false; setSending(false); }
   }
 
+  async function respondToInvite(invite: DirectInvite, action: InviteAction) {
+    if (!selectedId || inviteBusy) return;
+    const friendId = selectedId;
+    setInviteBusy({ id: invite.id, action });
+    setInviteErrors((current) => ({ ...current, [invite.id]: '' }));
+    try {
+      const updated = await respondToFriendInvite(friendId, invite.id, action);
+      setThread((existing) => existing?.friendId === friendId ? { ...existing, messages: existing.messages.map((message) => message.invite?.id === updated.id ? { ...message, invite: updated } : message) } : existing);
+      if (updated.status === 'accepted') onInviteAccepted();
+    } catch (error) {
+      setInviteErrors((current) => ({ ...current, [invite.id]: error instanceof Error ? error.message : 'Could not answer this invitation. Try again.' }));
+      if (error instanceof EventsApiError && (error.status === 404 || error.status === 409)) setThreadRefresh((value) => value + 1);
+    } finally { setInviteBusy(undefined); }
+  }
+
   async function loadEarlier() {
     if (!current?.before || !selectedId || olderLoading) return;
     const friendId = selectedId;
@@ -297,8 +340,8 @@ export function MessagesPage({ signedIn, events, eventsLoaded, selectedId, onSel
                 {(index === 0 || new Date(message.sentAt).toDateString() !== new Date(messages[index - 1].sentAt).toDateString()) && <span className="event-chat-date">{dateLabel(message.sentAt)}</span>}
                 <div className={`event-chat-message${message.isYou ? ' chat-message-own' : ''}`}>
                   {!message.isYou && <FriendAvatar name={friendName} />}
-                  <div className="event-chat-bubble">
-                    <p>{message.text}</p>
+                  <div className={`event-chat-bubble${message.invite ? ' dm-invite-bubble' : ''}`}>
+                    {message.invite ? <InviteCard invite={message.invite} isYou={message.isYou} friendName={friendName} busy={inviteBusy?.id === message.invite.id ? inviteBusy.action : undefined} error={inviteErrors[message.invite.id]} onRespond={(action) => void respondToInvite(message.invite!, action)} onView={onViewEvent} /> : <p>{message.text}</p>}
                     <time dateTime={message.sentAt}>{timeFormat.format(new Date(message.sentAt))}{message.isYou && <Check size={14} aria-label="Sent" />}</time>
                   </div>
                 </div>
