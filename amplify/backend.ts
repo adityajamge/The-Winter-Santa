@@ -1,8 +1,9 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { RemovalPolicy } from 'aws-cdk-lib';
-import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnStage, CorsHttpMethod, HttpApi, HttpIntegrationType, HttpMethod, HttpNoneAuthorizer, HttpRouteIntegration, IntegrationCredentials, PayloadFormatVersion, type HttpRouteIntegrationBindOptions, type HttpRouteIntegrationConfig } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
-import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { PolicyStatement, Role, ServicePrincipal, type IRole } from 'aws-cdk-lib/aws-iam';
+import type { IFunction } from 'aws-cdk-lib/aws-lambda';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { giftConciergePath } from '../backend/src/concierge-contract.ts';
 import { connectionDiscoverPath, connectionSearchPath, connectionsPath } from '../backend/src/connections-contract.ts';
@@ -15,6 +16,29 @@ import { apiFunction } from './functions/api/resource.ts';
 import { storage } from './storage/resource.ts';
 
 const backend = defineBackend({ auth, apiFunction, storage });
+
+// The stock Lambda integration adds one resource-policy statement to the function for every route, and a Lambda
+// policy is limited to 20 KB. With 40+ routes that limit is reached, so no further route can be added. Instead,
+// API Gateway assumes this role to invoke the function, which needs no per-route statements at all.
+class RoleLambdaIntegration extends HttpRouteIntegration {
+  private readonly handler: IFunction;
+  private readonly role: IRole;
+
+  constructor(id: string, handler: IFunction, role: IRole) {
+    super(id);
+    this.handler = handler;
+    this.role = role;
+  }
+
+  public bind(_options: HttpRouteIntegrationBindOptions): HttpRouteIntegrationConfig {
+    return {
+      type: HttpIntegrationType.AWS_PROXY,
+      uri: this.handler.functionArn,
+      payloadFormatVersion: PayloadFormatVersion.VERSION_2_0,
+      credentials: IntegrationCredentials.fromRole(this.role),
+    };
+  }
+}
 backend.storage.resources.cfnResources.cfnBucket.publicAccessBlockConfiguration = {
   blockPublicAcls: true,
   blockPublicPolicy: true,
@@ -37,7 +61,12 @@ const httpApi = new HttpApi(apiStack, 'HttpApi', {
   },
 });
 
-const integration = new HttpLambdaIntegration('ApiIntegration', backend.apiFunction.resources.lambda);
+const invokeRole = new Role(apiStack, 'ApiInvokeRole', { assumedBy: new ServicePrincipal('apigateway.amazonaws.com') });
+invokeRole.addToPolicy(new PolicyStatement({
+  actions: ['lambda:InvokeFunction'],
+  resources: [backend.apiFunction.resources.lambda.functionArn, `${backend.apiFunction.resources.lambda.functionArn}:*`],
+}));
+const integration = new RoleLambdaIntegration('ApiIntegration', backend.apiFunction.resources.lambda, invokeRole);
 httpApi.addRoutes({
   path: healthPath,
   methods: [HttpMethod.GET],
